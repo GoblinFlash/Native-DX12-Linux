@@ -1,5 +1,14 @@
 # Benchmark Results
 
+## Community Benchmark Data — v0.1.9
+
+<!-- ndx12:overview:v0.1.9:start -->
+- [NVIDIA GeForce RTX 5060 Ti · v0.1.9](NVIDIA/RTX_5060_Ti/v0.1.9/)
+
+[All v0.1.9 charts](v0.1.9-submitted-data.md)
+<!-- ndx12:overview:v0.1.9:end -->
+
+
 ## Community Benchmark Data — v0.1.8
 
 <!-- ndx12:overview:v0.1.8:start -->
@@ -49,6 +58,7 @@
 <summary>Individual runs</summary>
 
 <!-- ndx12-community-intake:start -->
+- [NVIDIA GeForce RTX 5060 Ti · v0.1.9 · Run 71](NVIDIA/RTX_5060_Ti/v0.1.9/issue-71/README.md)
 - [NVIDIA GeForce RTX 5060 Ti · v0.1.8 · Run 68](NVIDIA/RTX_5060_Ti/v0.1.8/issue-68/README.md)
 - [NVIDIA GeForce RTX 3090 · v0.1.8 · Run 60](NVIDIA/RTX_3090/v0.1.8/issue-60/README.md)
 - [NVIDIA GeForce RTX 4090 · v0.1.8 · Run 62](NVIDIA/RTX_4090/v0.1.8/issue-62/README.md)
