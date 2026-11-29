@@ -6012,6 +6012,10 @@
     }
   ],
   "reason": "OK",
+  "reported_buffers": {
+    "native_dx12": "VRAM",
+    "vulkan": "VRAM"
+  },
   "run": {
     "clocks": "unchanged",
     "counts": {

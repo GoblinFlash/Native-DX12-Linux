@@ -134,7 +134,12 @@ def layout(spec, format_duration, backing):
             c.text(PAD, y, row['heading'], 22, bold=True)
             y = panel_rows(c, series, row['groups'], y + 16, format_duration)
         panel_bottom = y
-    height = int(panel_bottom + 40)
+    y = panel_bottom
+    if spec.get('description'):
+        for line in wrap(spec['description'], 20, WIDTH - 2 * PAD):
+            y += 32
+            c.text(PAD, y, line, 20, INK_2)
+    height = int(y + 40)
     title = html.escape(spec['title'])
     head = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" '
             'aria-label="%s"><title>%s</title><rect width="100%%" height="100%%" fill="#ffffff"/>'
@@ -205,6 +210,8 @@ def panel_row(c, series, groups, top, format_duration):
               % (x0, top, panel_w, panel_bottom - top, CARD))
         for line_index, line in enumerate(headings[index]):
             c.text(x0 + 20, top + 38 + line_index * 26, line, 22, bold=True)
+        if g.get('detail'):
+            c.text(x0 + 20, top + 38 + 26 * len(headings[index]), g['detail'], 16, INK_2)
         drawn = [b for b in g['bars'] if b['value'] is not None]
         highest = max([max(b['value'], b.get('high') or b['value']) for b in drawn] + [0])
         maximum, step = nice_axis(highest)
@@ -248,6 +255,32 @@ def panel_row(c, series, groups, top, format_duration):
 # This order matches the benchmark report and is independent of CSV row order.
 CASES = ('affine', 'affine515', 'parallel-sort', '128x128', '32x512', '16x1024',
          '64x64', '127x65', '1920x1080')
+# Workload captions for the community charts.
+COMPUTE_DETAILS = {
+    'affine': '129 values, 1 dispatch', 'affine515': '515 values, 1 dispatch',
+    'parallel-sort': '515 keys, 40 dispatches', 'parallel-sort4096-1': '4096 keys, 1 dispatch',
+    'parallel-sort4096-24': '4096 keys, 24 dispatches',
+}
+SUITE_DESCRIPTIONS = {
+    'd4': 'The GPU counts how many pixels have each value from 0 to 255, producing a 256-bin histogram. '
+          'Each bar shows the median GPU time for one dispatch on the same set of pixels.',
+    'k': 'The GPU sums the values in each tile and counts them in 16 histogram bins. Each bar shows the '
+         'median GPU time for all four stages. In the final stage, scalar reads one bin count at a time '
+         'and uint4 reads four at a time.',
+    'kw': 'Threads in a GPU wave count values together. The GPU merges the partial histograms and combines '
+          'the counts with tile sums. Each bar shows the median GPU time for all four stages. In the last '
+          'stage, scalar reads one bin count at a time and uint4 reads four.',
+    'fwht': 'The fast Walsh–Hadamard transform repeatedly adds and subtracts pairs of values. The GPU '
+            'transforms 16,384 integers in two passes, with the second using the output of the first. '
+            'Each bar shows the median GPU time for both passes together.',
+    'sponza': 'The GPU reconstructs a light grid to shade the 1080p Sponza scene under a fixed sky. '
+              'The scalar decoder uses ordinary arithmetic on 4-bit data. The Tensor Core decoder uses '
+              'matrix operations on the same data. Each bar shows the median GPU time for four '
+              'rounds of decoding and shading.',
+    'bounce': 'The GPU traces reflected light for one 1080p Sponza frame. Each bar shows the median GPU '
+              'time for the rays, geometry preparation and five filter passes. Constant loads treat the '
+              'input as read-only. Strong loads read the same data with stricter memory ordering.',
+}
 VARIANTS = {
     '': 'Native DX12', 'B': 'Original', 'D4': 'D4', 'Q8PL': 'Q8PL',
     'root-scalar': 'K root scalar', 'root-uint4': 'K root uint4',
@@ -289,30 +322,46 @@ def render_suite(title, label, proposal, step, rows, schedule, format_duration, 
             bars.append(bar)
         if bars:
             heading = case.replace('x', ' × ') if re.fullmatch(r'[0-9]+(?:x[0-9]+)+', case) else case
-            groups.append(dict(label=heading, bars=bars))
+            detail = COMPUTE_DETAILS.get(case) if step['suite'] == 'compute' else None
+            groups.append(dict(label=heading, bars=bars, detail=detail))
     envelope = step['reported_ns_per_tick_envelope']
     overall = proposal['run']['overall']
     shared = (overall == 'COMPLETE' and step['reported_clock_qualification'] == 'QUALIFIED'
               and envelope and envelope[0] <= 1 <= envelope[1] and
               all(bar['value'] is not None for group in groups for bar in group['bars']))
     counts = proposal['run']['counts']
+    reported = backing['native_dx12']['basis'] == 'REPORTED_RUN_SUMMARY'
     context = [proposal['claimed_gpu'].split('/')[0] + ' driver ' + proposal['driver'],
                'Host/GPU clock check: ' + step['reported_clock_qualification'],
                f'Reported {overall} · {counts["verified"]}/{counts["expected"]} verified',
-               'Native buffers (release): ' + backing['native_dx12']['backing']]
+               ('Native buffers (reported): ' if reported else 'Native buffers (release): ') + backing['native_dx12']['backing']]
     if any(s['key'][0] == 'vulkan' for s in series):
         context.append('Vulkan buffers: ' + backing['vulkan']['backing'])
     if 'reported_os' in run_context:
         context.append(run_context['reported_os'])
     if 'reported_gpu_load' in run_context:
         context.append('Reported GPU load: ' + run_context['reported_gpu_load'])
-    spec = dict(title=title, subtitle=label, series=series, groups=groups, context=context)
+    description = SUITE_DESCRIPTIONS.get(step['suite'])
+    if step['suite'] == 'compute':
+        captions = []
+        if any(case in ('affine', 'affine515') for case in cases):
+            captions.append('Affine multiplies each value by a constant, adds an offset, then applies a bitwise '
+                            'XOR with the seed.')
+        if any(case in ('parallel-sort', 'parallel-sort4096-1', 'parallel-sort4096-24') for case in cases):
+            captions.append('ParallelSort puts integer keys in ascending order.')
+        captions.append('Each bar shows the median GPU time for the full workload in that panel.')
+        description = ' '.join(captions)
+    if step['suite'] == 'd4' and 'Q8PL' in arms:
+        description += (' Q8PL packs four 8-bit pixel values into each 32-bit word. '
+                        'Its shader counts each pixel separately to build the same histogram.')
+    spec = dict(title=title, subtitle=label, description=description,
+                series=series, groups=groups, context=context)
     if overall != 'COMPLETE':
         spec['banner'] = 'Reported run status: ' + overall
     if not shared:
         spec['rows'] = []
         for path, heading in (('native', 'Native DX12'), ('vulkan', 'Vulkan NVIDIA')):
-            panels = [dict(label=g['label'], bars=[b for b in g['bars'] if b['series'][0] == path]) for g in groups]
+            panels = [dict(g, bars=[b for b in g['bars'] if b['series'][0] == path]) for g in groups]
             panels = [panel for panel in panels if panel['bars']]
             if panels:
                 spec['rows'].append(dict(heading=heading + ' · independent scale', groups=panels))
