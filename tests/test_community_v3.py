@@ -95,6 +95,31 @@ class ShareV3Tests(unittest.TestCase):
     def prepared(self):
         return core.prepare(self.source, bundle(self.files))
 
+    def test_reported_data_buffers_survive_rendering_with_independent_placements(self):
+        self.files['summary.txt'] = (b'Run: FULL TEST\r\nBuffers: Native VRAM; Vulkan SYSMEM.\r\n'
+                                     b'Native code: SYSMEM\r\n\r\nPRIVATE_SUMMARY')
+        proposal = self.prepared()
+        outputs = core.render(proposal)
+        folder = core.record_folder(proposal)
+        svg = ET.fromstring(outputs[folder + '/chart.svg'])
+        labels = ' '.join(e.text or '' for e in svg.findall('.//{*}text'))
+        self.assertIn('Native buffers (reported): VRAM', labels)
+        self.assertIn('Vulkan buffers: SYSMEM', labels)
+        metadata = json.loads(svg.find('{*}metadata').text)
+        self.assertEqual(metadata, json.loads(outputs[folder + '/memory-backing.json']))
+        self.assertEqual(metadata['native_dx12']['basis'], 'REPORTED_RUN_SUMMARY')
+        self.assertNotIn(b'PRIVATE_SUMMARY', b''.join(outputs.values()))
+        proposal['reported_buffers']['native_dx12'] = 'other'
+        with self.assertRaisesRegex(core.Refused, 'PROPOSAL_SCHEMA'):
+            core.render(proposal)
+
+    def test_ambiguous_or_unrecognized_buffer_lines_are_ignored(self):
+        line = b'Buffers: Native VRAM; Vulkan VRAM.'
+        for header in (line + b' free text', line + b'\n' + line, b'Native code: VRAM',
+                       b'Other text\n\n' + line):
+            with self.subTest(header=header):
+                self.assertIsNone(core.reported_buffers(b'Run: FULL TEST\n' + header + b'\n\n'))
+
     def test_benchmark_v3_round_trips_through_real_draft_writer(self):
         proposal = self.prepared()
         self.assertEqual(proposal['state'], 'DATA_READY', proposal['reason'])

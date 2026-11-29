@@ -1,12 +1,15 @@
 {
   "native_dx12": {
-    "backing": "UNKNOWN",
-    "basis": "NOT_RECORDED",
+    "backing": "VRAM",
+    "basis": "REPORTED_RUN_SUMMARY",
+    "bundle_sha256": "ad2aa4d57598b456a7b5d6da338fd6a834929239a032a0c3335707251658c967",
     "scope": "data_buffers"
   },
   "schema": "ndx12.community-memory.v1",
   "vulkan": {
-    "backing": "NOT_RECORDED",
-    "basis": "NOT_INFERRED_FROM_NATIVE"
+    "backing": "VRAM",
+    "basis": "REPORTED_RUN_SUMMARY",
+    "bundle_sha256": "ad2aa4d57598b456a7b5d6da338fd6a834929239a032a0c3335707251658c967",
+    "scope": "data_buffers"
   }
 }

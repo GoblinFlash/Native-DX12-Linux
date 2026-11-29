@@ -450,13 +450,13 @@ def octal(raw):
     return int(value, 8)
 
 
-def read_share_members(compressed):
+def read_share_members(compressed, *, include_summary=False):
     """Read supported JSON/CSV members from a bounded gzip/tar byte string.
 
     Return a dictionary of allowlisted relative names to bytes. Validate all
     headers, checksums, sizes, member counts and supported mtime-only PAX data;
     reject links, path overrides, duplicate files and malformed trailers.
-    Uploaded prose/graphics are ignored. No filesystem extraction or code
+    The optional summary is used only to read its buffer header. Graphics are ignored. No filesystem extraction or code
     execution occurs, and unsupported input raises a fixed Refused code.
     """
     need(0 < len(compressed) <= MAX_COMPRESSED, 'COMPRESSED_LIMIT')
@@ -520,7 +520,7 @@ def read_share_members(compressed):
         need(rel not in seen, 'DUPLICATE_MEMBER')
         seen.add(rel)
         # HTML and uploaded images are intentionally never parsed or copied.
-        if rel.endswith('.csv') or rel == 'run.json':
+        if rel.endswith('.csv') or rel == 'run.json' or (include_summary and rel == 'summary.txt'):
             files[rel] = content
     raise Refused('TAR_TRAILER')
 
@@ -941,6 +941,20 @@ def base_proposal(issue):
             'warnings': sorted(WARNINGS - DATA_WARNINGS)}
 
 
+def reported_buffers(summary):
+    """Read only the benchmark's buffer enums from the first summary paragraph."""
+    header, separator, _ = summary[:4096].replace(b'\r\n', b'\n').partition(b'\n\n')
+    if not separator or not header.startswith(b'Run: '):
+        return None
+    lines = [line for line in header.splitlines() if line.startswith(b'Buffers:')]
+    if len(lines) == 1:
+        match = re.fullmatch(rb'Buffers: Native (VRAM|SYSMEM); Vulkan (VRAM|SYSMEM)\.'
+                             rb'(?: Cache/transfer profiles differ\.)?', lines[0])
+        if match:
+            return {'native_dx12': match[1].decode('ascii'), 'vulkan': match[2].decode('ascii')}
+    return None
+
+
 def prepare(issue, compressed=None, fetch=download):
     """Build a sanitized proposal from an Issue and an optional share-bundle byte string.
 
@@ -957,7 +971,7 @@ def prepare(issue, compressed=None, fetch=download):
         need(version is not None, 'VERSION_UNKNOWN')
         data = compressed if compressed is not None else fetch(attachment_url(issue))
         result['bundle_sha256'] = digest(data)
-        files = read_share_members(data)
+        files = read_share_members(data, include_summary=True)
         need('run.json' in files and 'processes.csv' in files, 'MISSING_DATA')
         run = load_json(files['run.json'], MAX_MEMBER)
         need(type(run) is dict and type(run.get('identity')) is dict, 'SCHEMA')
@@ -1034,6 +1048,9 @@ def prepare(issue, compressed=None, fetch=download):
         result.update(claimed_gpu=gpu, claimed_version=version, driver=driver, pci=pci, state='DATA_READY',
                       reason='OK', run=sanitized, processes=processes, measurements=values)
         if modern:
+            buffers = reported_buffers(files.get('summary.txt', b''))
+            if buffers:
+                result['reported_buffers'] = buffers
             result['warnings'].remove('SEPARATE_TIMING_UNITS')
         if not catalogued:
             result['warnings'].append('PACKAGE_NOT_CATALOGUED')
@@ -1089,9 +1106,17 @@ def _validate_proposal(value):
     VERIFIED keys. Manual-review records must contain no numeric payload.
     Return value unchanged or raise Refused, without network or file writes.
     """
-    exact_keys(value, ('schema', 'issue', 'source_revision', 'bundle_sha256',
+    fields = {'schema', 'issue', 'source_revision', 'bundle_sha256',
         'claimed_gpu', 'claimed_version', 'archive_gpu', 'archive_version', 'driver', 'pci',
-        'state', 'reason', 'run', 'processes', 'measurements', 'warnings'))
+        'state', 'reason', 'run', 'processes', 'measurements', 'warnings'}
+    if 'reported_buffers' in value:
+        fields.add('reported_buffers')
+        need(value['state'] == 'DATA_READY' and is_release(value['archive_version']) and
+             release_schema(value['archive_version']) == SHARE_V3, 'PROPOSAL_SCHEMA')
+        exact_keys(value['reported_buffers'], ('native_dx12', 'vulkan'))
+        for placement in value['reported_buffers'].values():
+            enum(placement, ('VRAM', 'SYSMEM'), 'PROPOSAL_SCHEMA')
+    exact_keys(value, fields)
     need(value['schema'] == 'ndx12.community-intake.v2', 'PROPOSAL_SCHEMA')
     integer(value['issue'], 1, 2**31-1)
     for key in ('source_revision', 'bundle_sha256'):
@@ -1275,13 +1300,12 @@ MEMORY_EVIDENCE = {
 
 
 def memory_backing(proposal):
-    """Derive release-documented Native placement for a validated proposal.
-
-    The full catalogue identity must match separately verified release evidence.
-    Neither Issue prose nor arbitrary archive fields select placement. This is
-    a release-documentation classification, not an observed allocation check;
-    unknown/refused identities stay UNKNOWN and Vulkan is never inferred.
-    """
+    """Prefer explicitly reported data-buffer placement, then documented release evidence."""
+    if proposal['state'] == 'DATA_READY' and 'reported_buffers' in proposal:
+        return {'schema': 'ndx12.community-memory.v1', **{
+            path: {'backing': placement, 'basis': 'REPORTED_RUN_SUMMARY', 'scope': 'data_buffers',
+                   'bundle_sha256': proposal['bundle_sha256']}
+            for path, placement in proposal['reported_buffers'].items()}}
     native = {'backing': 'UNKNOWN', 'scope': 'data_buffers', 'basis': 'NOT_RECORDED'}
     version = proposal['archive_version']
     evidence = MEMORY_EVIDENCE.get(version)
