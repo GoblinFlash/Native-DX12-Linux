@@ -19,6 +19,42 @@
   <a href="Experiments/README.md"><img src=".github/readme-assets/button-experiments.svg" alt="Experiments" height="54"></a>
 </p>
 
+## Current Work
+
+**DEVELOPMENT ACTIVE**
+
+<picture>
+  <source media="(max-width: 650px)" srcset=".github/readme-assets/nvidia-mobile.svg">
+  <img src=".github/readme-assets/nvidia-desktop.svg" alt="Native GPU Backend: Native C/C++ execution, direct command submission, shader compilation and GPU synchronization." width="950">
+</picture>
+
+<picture>
+  <source media="(max-width: 650px)" srcset=".github/readme-assets/memory-mobile.svg">
+  <img src=".github/readme-assets/memory-desktop.svg" alt="Memory &amp; Data Transfers: Native DMA, full-buffer readback, adaptive BAR1 mapping and GPU memory management." width="950">
+</picture>
+
+<picture>
+  <source media="(max-width: 650px)" srcset=".github/readme-assets/frontend-mobile.svg">
+  <img src=".github/readme-assets/frontend-desktop.svg" alt="Direct3D 12 Runtime: Expanding the native frontend, resource management and command queue integration." width="950">
+</picture>
+
+<picture>
+  <source media="(max-width: 650px)" srcset=".github/readme-assets/driver-abi-mobile.svg">
+  <img src=".github/readme-assets/driver-abi-desktop.svg" alt="Driver Compatibility: Adaptive driver ABI discovery and validation across NVIDIA driver versions." width="950">
+</picture>
+
+<picture>
+  <source media="(max-width: 650px)" srcset=".github/readme-assets/benchmark-mobile.svg">
+  <img src=".github/readme-assets/benchmark-desktop.svg" alt="Benchmark &amp; Community Testing: Performance experiments, interactive graphics demos and expanding hardware coverage." width="950">
+</picture>
+
+## Current Progress
+
+<picture>
+  <source media="(max-width: 650px)" srcset=".github/readme-assets/progress-mobile.svg">
+  <img src=".github/readme-assets/progress-desktop.svg" alt="Native GPU execution demonstrated; benchmark v0.1.9 available; community submissions underway" width="950">
+</picture>
+
 ## Frequently Asked Questions (FAQ)
 
 ### How does Native-DX12-Linux differ from VKD3D-Proton and DXVK?
@@ -90,37 +126,6 @@ UI test showing unavailable controls when nvidia-smi is missing, with illustrati
 
 <img src=".github/readme-assets/v0.1.6/screenshots/gpu-control-fallback.png" alt="Native DX12 Benchmark — GPU Control — unavailable controls (UI test)" width="950">
 
-## Current Progress
-
-<picture>
-  <source media="(max-width: 650px)" srcset=".github/readme-assets/progress-mobile.svg">
-  <img src=".github/readme-assets/progress-desktop.svg" alt="Native GPU execution demonstrated; benchmark v0.1.9 available; community submissions underway" width="950">
-</picture>
-
-## Current Work
-
-**DEVELOPMENT ACTIVE**
-
-<picture>
-  <source media="(max-width: 650px)" srcset=".github/readme-assets/nvidia-mobile.svg">
-  <img src=".github/readme-assets/nvidia-desktop.svg" alt="NVIDIA RTX active: native GPU optimization, command submission, shader scheduling and performance experiments" width="950">
-</picture>
-
-<picture>
-  <source media="(max-width: 650px)" srcset=".github/readme-assets/goal-mobile.svg">
-  <img src=".github/readme-assets/goal-desktop.svg" alt="Goal: reduce unnecessary work, improve GPU execution efficiency and performance while preserving correct results" width="950">
-</picture>
-
-<picture>
-  <source media="(max-width: 650px)" srcset=".github/readme-assets/benchmark-mobile.svg">
-  <img src=".github/readme-assets/benchmark-desktop.svg" alt="Benchmark and community testing: collecting submissions and expanding hardware coverage" width="950">
-</picture>
-
-<picture>
-  <source media="(max-width: 650px)" srcset=".github/readme-assets/frontend-mobile.svg">
-  <img src=".github/readme-assets/frontend-desktop.svg" alt="D3D12 frontend: expanding the experimental native implementation and GPU integration" width="950">
-</picture>
-
 ## Hardware Roadmap
 
 <picture>
@@ -149,4 +154,4 @@ Created by **Andrew Kapica — GoblinFlash**. Project-owned material is licensed
 
 - [Hyrules](https://github.com/Hyrules) — Benchmark testing, bug reports and valuable feedback.
 
-<sub>Experimental project · Native compute subset only · Status updated 26 November 2026</sub>
+<sub>Experimental project · Native compute subset only · Status updated 1 December 2026</sub>
