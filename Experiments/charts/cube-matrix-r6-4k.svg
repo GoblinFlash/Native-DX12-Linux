@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="950" height="410" viewBox="0 0 950 410" role="img" aria-label="RTX 5060 Ti 4K lighting and shadow reconstruction comparison">
+<title>Cube Matrix — 4K lighting and shadow reconstruction</title><desc>Previous FP16 NRCB versus R6 A2 plus E2, original sun, two Sponza camera views. Sums of four band-process medians; lower is better.</desc>
+<rect width="950" height="410" rx="16" fill="#f0f3f5"/>
+<g font-family="DejaVu Sans, Arial, sans-serif" fill="#273744">
+<text x="28" y="39" font-size="25" font-weight="700">Cube Matrix · 4K lighting and shadows</text>
+<text x="28" y="67" font-size="15">RTX 5060 Ti · 620.73.04 Open · Sponza · original sun · lower is better</text>
+<rect x="195" y="88" width="14" height="14" fill="#d97706"/><text x="218" y="100" font-size="14">Previous FP16 NRCB</text><rect x="450" y="88" width="14" height="14" fill="#2563eb"/><text x="473" y="100" font-size="14">R6 A2 + E2</text>
+<line x1="195.0" y1="121" x2="195.0" y2="326" stroke="#d5dce2"/><text x="195.0" y="349" text-anchor="middle" font-size="13">0 ms</text>
+<line x1="326.25" y1="121" x2="326.25" y2="326" stroke="#d5dce2"/><text x="326.25" y="349" text-anchor="middle" font-size="13">1 ms</text>
+<line x1="457.5" y1="121" x2="457.5" y2="326" stroke="#d5dce2"/><text x="457.5" y="349" text-anchor="middle" font-size="13">2 ms</text>
+<line x1="588.75" y1="121" x2="588.75" y2="326" stroke="#d5dce2"/><text x="588.75" y="349" text-anchor="middle" font-size="13">3 ms</text>
+<line x1="720.0" y1="121" x2="720.0" y2="326" stroke="#d5dce2"/><text x="720.0" y="349" text-anchor="middle" font-size="13">4 ms</text>
+<text x="28" y="167" font-size="17" font-weight="700">Camera 1</text>
+<rect x="195" y="137" width="485.675" height="27" rx="4" fill="#d97706"/><text x="691.675" y="156" font-size="15" font-weight="700">3.70 ms</text>
+<rect x="195" y="173" width="225.926" height="27" rx="4" fill="#2563eb"/><text x="431.926" y="192" font-size="15" font-weight="700">1.72 ms</text>
+<text x="28" y="191" font-size="14" fill="#465563">−53.5%</text>
+<text x="28" y="270" font-size="17" font-weight="700">Camera 3</text>
+<rect x="195" y="240" width="148.333" height="27" rx="4" fill="#d97706"/><text x="354.333" y="259" font-size="15" font-weight="700">1.13 ms</text>
+<rect x="195" y="276" width="126.231" height="27" rx="4" fill="#2563eb"/><text x="332.231" y="295" font-size="15" font-weight="700">961,760 ns</text>
+<text x="28" y="294" font-size="14" fill="#465563">−14.9%</text>
+<text x="28" y="378" font-size="13" fill="#465563">Sum of four band-process medians (GPU timestamps). NRC anchor generation excluded.</text><text x="28" y="396" font-size="13" fill="#465563">Not full-frame or end-to-end rendering time. Campaigns SM120-060 / SM120-061.</text></g></svg>

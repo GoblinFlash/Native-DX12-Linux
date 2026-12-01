@@ -1,0 +1,13 @@
+campaign,date_utc,gpu,driver,kernel,camera,resolution,sun,variant,measurement,duration_ns,band_0_ns,band_1_ns,band_2_ns,band_3_ns
+SM120-060,2026-11-24,RTX 5060 Ti,620.73.04,7.0.0-44-generic,Camera_1,1920x1080,original,R6 A2 + E2,process_median,527584,,,,
+SM120-060,2026-11-24,RTX 5060 Ti,620.73.04,7.0.0-44-generic,Camera_1,1920x1080,second,Previous R6,process_median,556784,,,,
+SM120-060,2026-11-24,RTX 5060 Ti,620.73.04,7.0.0-44-generic,Camera_1,1920x1080,second,R6 A2 + E2,process_median,525168,,,,
+SM120-060,2026-11-24,RTX 5060 Ti,620.73.04,7.0.0-44-generic,Camera_1,3840x2160,original,Previous FP16 NRCB,sum_of_four_band_process_medians,3700384,863792,745104,863968,1227520
+SM120-060,2026-11-24,RTX 5060 Ti,620.73.04,7.0.0-44-generic,Camera_1,3840x2160,original,R6 A2 + E2,sum_of_four_band_process_medians,1721344,370992,400960,427040,522352
+SM120-060,2026-11-24,RTX 5060 Ti,620.73.04,7.0.0-44-generic,Camera_1,3840x2160,second,R6 A2 + E2,sum_of_four_band_process_medians,1720336,328208,445008,485792,461328
+SM120-061,2026-11-24,RTX 5060 Ti,620.73.04,7.0.0-44-generic,Camera_3,1920x1080,original,R6 A2 + E2,process_median,276016,,,,
+SM120-061,2026-11-24,RTX 5060 Ti,620.73.04,7.0.0-44-generic,Camera_3,1920x1080,second,Previous R6,process_median,547504,,,,
+SM120-061,2026-11-24,RTX 5060 Ti,620.73.04,7.0.0-44-generic,Camera_3,1920x1080,second,R6 A2 + E2,process_median,504432,,,,
+SM120-061,2026-11-24,RTX 5060 Ti,620.73.04,7.0.0-44-generic,Camera_3,3840x2160,original,Previous FP16 NRCB,sum_of_four_band_process_medians,1130160,284016,348880,296848,200416
+SM120-061,2026-11-24,RTX 5060 Ti,620.73.04,7.0.0-44-generic,Camera_3,3840x2160,original,R6 A2 + E2,sum_of_four_band_process_medians,961760,229152,256304,255840,220464
+SM120-061,2026-11-24,RTX 5060 Ti,620.73.04,7.0.0-44-generic,Camera_3,3840x2160,second,R6 A2 + E2,sum_of_four_band_process_medians,1713360,343760,411504,500832,457264
