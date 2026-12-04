@@ -8,6 +8,7 @@ These pages summarize **what was investigated, what was observed, and what remai
 
 | Area | Research objective | Evidence boundary |
 | --- | --- | --- |
+| [VRAM Pressure](VRAM-Pressure.md) | Residency verification, eviction and recovery under VRAM pressure | RTX 4060 Ti and RTX 5060 Ti: 500/500 rounds each on identical tested bytes; revised build 7/7 each |
 | [Cube Matrix](Cube-Matrix.md) | Compact lighting representations, native reconstruction and selective voxel shadow traversal | RTX 5060 Ti R6 A2 + E2 results at 1080p and 4K; measured lighting/shadow intervals, not full-frame rendering |
 | [Neural Grid](Neural-Grid.md) | Explore learned representations and indirect-light workloads | Bounded RTX experiments, including Sponza; no general rendering-quality or performance claim |
 | [FWHT / retained sessions](FWHT.md) | Exercise dependent compute workloads, resource reuse and correct synchronization | Separate RTX pilot observations; integrated full-benchmark GPU qualification was not established at the recorded checkpoint |
