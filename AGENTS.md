@@ -64,4 +64,13 @@ For CPU build and test commands, see [Build and CPU validation](docs/validation.
 - GPL-3.0-or-later applies to approved project-owned material; third-party licenses remain intact. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 - **Only Andrew Kapica — GoblinFlash authorizes acceptance, merging and release.** A passing test, review approval or AI recommendation does not grant that authority.
 
-Keep public technical documentation in English, with concrete evidence and clear limits.
+## Writing rules
+
+Write public READMEs, documentation, commit messages, pull requests, changelogs and code comments in English. Describe behavior and results directly. Avoid “we”, “our”, “the owner confirmed” and “the user tested”.
+
+- Keep READMEs simple. Explain what the project does, how to use it and its limits. Leave out internal identifiers and administrative history.
+- Give each commit a short, specific subject in the imperative. Name the component when it helps locate the change. A commit body should explain what changed and why, with enough context to stand on its own.
+- Summarize the purpose, scope, verification and limitations in the PR description. Avoid repeating commit messages. In changelogs, describe what changes for users.
+- Use code comments to explain why an implementation is necessary, especially non-obvious hardware requirements and side effects. Omit line-by-line paraphrases and the history of the agent's work.
+- In public test reports, state what ran, the outcome (including failures and partial results) and its limits. Include the commands and conditions needed to assess and reproduce the result, with private details redacted. For hardware claims, name the tested device and driver and link to the evidence. Keep raw logs and private details in internal reports.
+- Keep session IDs, internal plan IDs, private paths, agent orchestration details and records of approvals for individual agent operations out of public material. A maintainer may record the owner's explicit decision on benchmark acceptance in a reviewed change. Preserve required attribution, license notices and AI-assistance disclosures.
