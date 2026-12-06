@@ -28,3 +28,41 @@ jobs:
           persist-credentials: false
       - name: Reject stale generated community reports
         run: python3 -I -B .github/scripts/community_aggregate.py --verify-root .
+
+  cpu:
+    name: CPU regression (${{ matrix.mode }})
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - mode: normal
+            flag: ''
+          - mode: optimized
+            flag: '-O'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Run source-only CPU tests
+        shell: bash
+        run: |
+          py() { python3 -I -B ${{ matrix.flag }} "$@"; }
+          export NDX12_TEST_ROOT="$RUNNER_TEMP/ndx12-cpu"
+          mkdir -p "$NDX12_TEST_ROOT"
+          py -c 'import pathlib, runpy; runpy.run_path("build.py")["verify_sources"](pathlib.Path.cwd())'
+          py tests/test_build.py
+          py tests/test_runtime_guard.py
+          # RelocationTests requires the pinned runtime-inputs from a completed build.
+          py tests/test_runtime_release.py ReaderTests TargetTests BootstrapTests
+          py tests/test_prepare_deps_extra_path.py
+          py deps/test_prepare_deps_offline.py
+          py deps/test_fetch_receipt.py
+          py -m unittest discover -s tests -p 'test_community*.py'
+          py -m unittest discover -s tests -p 'test_intake*.py'
+          py -m unittest discover -s tests -p 'test_pr19_intake.py'
+          py tests/test_memory_backing.py

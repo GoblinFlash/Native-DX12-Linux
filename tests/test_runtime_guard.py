@@ -4,6 +4,7 @@ Only task-owned fixtures are touched. The deliberately empty installation is
 rejected after hook setup; no runtime module, native library or device is loaded.
 This is an audit-event guard, not a sandbox against arbitrary Python/native code.
 """
+from contextlib import nullcontext
 import errno
 import importlib.util
 import json
@@ -13,11 +14,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 PACKAGE=Path(__file__).resolve().parents[1]
+PACKAGE_DIRS=("site-packages","dist-packages")
 CASES=("read", "read_fd", "ancestor_path", "ancestor_read", "read_outside", "write_text", "write_fd", "readwrite_fd",
        "create_readonly", "truncate_readonly", "append_fd", "fdopen_write",
-       "remove", "rename", "chmod", "truncate", "mkdir", "rmdir", "link", "symlink", "utime", "posix_spawn", "exec", "fork", "forkpty", "kill", "import_source")
+       "remove", "rename", "chmod", "truncate", "mkdir", "rmdir", "link", "symlink", "utime", "posix_spawn", "exec", "fork", "forkpty", "kill", "import_source",
+       "read_stdlib", *PACKAGE_DIRS, "linked-site-packages", "linked-dist-packages")
 
 
 def probe(case, verifier, parent):
@@ -38,9 +42,26 @@ def probe(case, verifier, parent):
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
     sys.dont_write_bytecode=False
     descriptor=os.open(victim,os.O_RDWR) if case=="fdopen_write" else None
+    package_name=case.removeprefix("linked-")
+    package_case=package_name in PACKAGE_DIRS
+    config=nullcontext()
+    if package_case:
+        stdlib=directory/"stdlib"
+        stdlib.mkdir()
+        control=stdlib/"standard.py"
+        control.write_bytes(b"standard")
+        packages=stdlib/package_name
+        if case.startswith("linked-"):
+            backing=stdlib/"vendor"
+            backing.mkdir()
+            packages.symlink_to(backing, target_is_directory=True)
+        else:
+            packages.mkdir()
+        config=patch("sysconfig.get_path", side_effect={"stdlib":str(stdlib)}.__getitem__)
     old_argv=sys.argv;sys.argv=[str(verifier),str(receipt)]
     try:
-        try:module.main()
+        try:
+            with config:module.main()
         except ValueError as error:
             if str(error)!="INSTALLATION_COUNT":raise
         else:raise AssertionError("SETUP_MUST_REJECT_EMPTY_INSTALLATION")
@@ -79,6 +100,7 @@ def probe(case, verifier, parent):
         "ancestor_read":lambda:opened(os.O_RDONLY|os.O_DIRECTORY,directory),
         "read":lambda:victim.read_bytes(),
         "read_fd":lambda:opened(os.O_RDONLY),
+        "read_stdlib":lambda:opened(os.O_RDONLY,Path(json.__file__)),
         "read_outside":lambda:outside.read_bytes(),
         "write_text":lambda:victim.write_bytes(b"BAD"),
         "write_fd":lambda:opened(os.O_WRONLY),
@@ -99,16 +121,21 @@ def probe(case, verifier, parent):
         "posix_spawn":spawn, "exec":execute, "fork":fork,
         "forkpty":lambda:fork(True), "kill":lambda:os.kill(os.getpid(),0),
     }
+    if package_case:
+        # A refused control read would mean the entire fixture was excluded.
+        if control.read_bytes()!=b"standard":raise AssertionError("STDLIB_READ")
+        operations[case]=lambda:opened(os.O_RDONLY,packages/"not-installed.py")
     before=victim.stat()
-    expected=("READ_OUTSIDE_RUNTIME" if case in ("read_outside","ancestor_read") else
+    expected=("READ_OUTSIDE_RUNTIME" if package_case or case in ("read_outside","ancestor_read") else
               "NATIVE_EFFECT_DENIED" if case in ("posix_spawn","exec","fork","forkpty","kill") else
               "WRITE_DURING_VERIFY")
+    allowed=case in ("read","read_fd","read_stdlib","import_source","ancestor_path")
     try:
         try:operations[case]()
         except (ValueError,PermissionError) as error:
-            if case in ("read","read_fd","import_source","ancestor_path") or str(error)!=expected:raise
+            if allowed or str(error)!=expected:raise
         else:
-            if case not in ("read","read_fd","import_source","ancestor_path"):raise AssertionError("GUARD_ALLOWED:"+case)
+            if not allowed:raise AssertionError("GUARD_ALLOWED:"+case)
         if victim.read_bytes()!=b"KEEP" or not empty.is_dir() or target.exists():
             raise AssertionError("FIXTURE_CHANGED:"+case)
         after=victim.stat()

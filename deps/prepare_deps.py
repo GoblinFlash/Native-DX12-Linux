@@ -11,16 +11,26 @@ Subcommands
 
 No step installs system packages, writes outside --cache/--build-root or falls
 back to a different revision. Run with `python3 -I`.
+
+fetch-receipt.json describes the latest fetch admitted to its caller-controlled
+cache. IN_PROGRESS also covers an interrupted attempt. PASS covers only the
+selected sources; use verify to check the whole cache. If a unique, writable
+cache cannot be identified, the command exit status is the only result of that
+invocation. Keep historical receipts outside this replaceable current path.
 """
 import argparse
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 import os
 import shutil
+import stat
 import struct
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -318,37 +328,106 @@ def parse_pairs(values, label):
     return result
 
 
-def cmd_fetch(args):
-    lock, manifests, lock_sha = load_lock()
-    cache = Path(args.cache)
-    need(cache.is_absolute(), 'CACHE_NOT_ABSOLUTE')
-    cache.mkdir(parents=True, exist_ok=True)
-    git_overrides = parse_pairs(args.git_mirror, 'GIT_MIRROR')
-    tree_overrides = parse_pairs(args.tree_override, 'TREE_OVERRIDE')
-    file_overrides = {}
-    for path in args.file_override or []:
-        need(Path(path).is_absolute() and Path(path).is_file(), 'FILE_OVERRIDE:' + path)
-        file_overrides[sha256_file(path)] = path
-    selected = set(args.only.split(',')) if args.only else None
-    log, methods = [], {}
-    started = time.time()
+def write_fetch_receipt(path, receipt):
+    # A unique sibling avoids following an existing .tmp link or truncating a reader's file.
+    tmp = tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False)
     try:
-        for blob in lock['blobs']:
-            ensure_blob(cache, blob, file_overrides)
-            methods['blob:' + blob['name']] = 'override' if blob['sha256'] in file_overrides else 'download'
-        for source in lock['sources']:
-            if selected and source['name'] not in selected:
-                continue
-            methods[source['name']] = fetch_source(source, manifests[source['name']], cache, git_overrides,
-                                                   tree_overrides, file_overrides, log)
-        status = 'PASS'
-    except Fail as error:
-        status = 'FAIL:' + str(error)
-    receipt = {'schema': 'ndx12.ubuntu-deps-fetch.v1', 'status': status, 'lock_sha256': lock_sha,
-               'methods': methods, 'seconds': round(time.time() - started, 1), 'log': log}
-    write_json(cache / 'fetch-receipt.json', receipt)
-    print(json.dumps({'status': status, 'methods': methods}, indent=2))
-    return 0 if status == 'PASS' else 1
+        with tmp:
+            json.dump(receipt, tmp, indent=2, sort_keys=True)
+            tmp.write('\n')
+        os.replace(tmp.name, path)
+    except BaseException:
+        Path(tmp.name).unlink(missing_ok=True)
+        raise
+
+
+@contextmanager
+def fetch_attempt(cache):
+    """Serialize fetch writers for this cache. Readers always see one complete receipt."""
+    need(cache.is_absolute(), 'CACHE_NOT_ABSOLUTE')
+    need('..' not in cache.parts and cache.resolve() == cache, 'CACHE_NOT_CANONICAL')
+    source = HERE.parent
+    need(not cache.is_relative_to(source) and not source.is_relative_to(cache), 'CACHE_SOURCE_OVERLAP')
+    # Check each parent before creating anything below it. A sticky directory
+    # such as /tmp protects its children's names, even when publicly writable.
+    uid = os.geteuid()
+    for directory in (*reversed(cache.parents), cache):
+        try:
+            entry = directory.lstat()
+        except FileNotFoundError:
+            directory.mkdir(mode=0o755, exist_ok=True)
+            entry = directory.lstat()
+        need(stat.S_ISDIR(entry.st_mode), 'CACHE_NOT_DIRECTORY')
+        if directory == cache:
+            need(entry.st_uid == uid and not entry.st_mode & 0o022, 'CACHE_NOT_CONTROLLED')
+        else:
+            need(entry.st_uid in (0, uid) and
+                 (not entry.st_mode & 0o022 or entry.st_mode & stat.S_ISVTX), 'CACHE_PARENT_NOT_CONTROLLED')
+    fd = os.open(cache, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        path = cache / 'fetch-receipt.json'
+        need(not path.is_symlink() and (not path.exists() or path.is_file()), 'FETCH_RECEIPT_TYPE')
+        started = time.monotonic()
+        receipt = {'schema': 'ndx12.ubuntu-deps-fetch.v1', 'status': 'IN_PROGRESS',
+                   'lock_sha256': None, 'methods': {}, 'log': [], 'seconds': 0}
+        write_fetch_receipt(path, receipt)
+        try:
+            yield receipt
+        except Exception as error:
+            receipt['status'] = 'FAIL:' + (str(error) if isinstance(error, Fail) else type(error).__name__)
+            raise
+        finally:
+            receipt['seconds'] = round(time.monotonic() - started, 1)
+            write_fetch_receipt(path, receipt)
+    finally:
+        os.close(fd)
+
+
+def cmd_fetch(args):
+    cache = Path(args.cache)
+    with fetch_attempt(cache) as receipt:
+        lock, manifests, lock_sha = load_lock()
+        receipt['lock_sha256'] = lock_sha
+        git_overrides = parse_pairs(args.git_mirror, 'GIT_MIRROR')
+        tree_overrides = parse_pairs(args.tree_override, 'TREE_OVERRIDE')
+        file_overrides = {}
+        for path in args.file_override or []:
+            need(Path(path).is_absolute() and Path(path).is_file(), 'FILE_OVERRIDE:' + path)
+            file_overrides[sha256_file(path)] = path
+        selected = set(args.only.split(',')) if args.only else None
+        if selected is not None:
+            need(selected <= {s['name'] for s in lock['sources']}, 'UNKNOWN_SOURCE')
+        methods = receipt['methods']
+        try:
+            for blob in lock['blobs']:
+                ensure_blob(cache, blob, file_overrides)
+                methods['blob:' + blob['name']] = 'override' if blob['sha256'] in file_overrides else 'download'
+            for source in lock['sources']:
+                if selected and source['name'] not in selected:
+                    continue
+                methods[source['name']] = fetch_source(source, manifests[source['name']], cache, git_overrides,
+                                                       tree_overrides, file_overrides, receipt['log'])
+            receipt['status'] = 'PASS'
+        except Fail as error:
+            receipt['status'] = 'FAIL:' + str(error)
+    print(json.dumps({'status': receipt['status'], 'methods': methods}, indent=2))
+    return 0 if receipt['status'] == 'PASS' else 1
+
+
+def record_fetch_usage_error(argv):
+    # Even argparse errors may identify exactly one cache. Never choose between targets.
+    probe = argparse.ArgumentParser(add_help=False, exit_on_error=False)
+    probe.add_argument('--cache', action='append', default=[])
+    try:
+        targets, _ = probe.parse_known_args(argv)
+        if len(targets.cache) == 1:
+            with fetch_attempt(Path(targets.cache[0])) as receipt:
+                receipt['status'] = 'FAIL:FETCH_ARGUMENTS'
+        else:
+            print('Fetch receipt unavailable: no unique cache argument', file=sys.stderr)
+    except (argparse.ArgumentError, Fail, OSError, RuntimeError) as error:
+        print('Fetch receipt unavailable:', error, file=sys.stderr)
 
 
 def cmd_verify(args):
@@ -712,7 +791,13 @@ def main(argv=None):
                        help='explicit tool directory searched before /usr/bin (for example an unpacked cbindgen .deb)')
     manifest = sub.add_parser('manifest', help='print a tree manifest')
     manifest.add_argument('root')
-    args = parser.parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as error:
+        if error.code == 2 and argv[:1] == ['fetch']:
+            record_fetch_usage_error(argv[1:])
+        raise
     try:
         return {'fetch': cmd_fetch, 'verify': cmd_verify, 'build': cmd_build, 'manifest': cmd_manifest}[args.command](args)
     except Fail as error:

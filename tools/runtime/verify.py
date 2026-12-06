@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import signal
 import sys
+import sysconfig
 import threading
 
 
@@ -27,15 +28,19 @@ def main():
     receipt=json.loads(Path(sys.argv[1]).read_bytes())
     roots={name:Path(value).resolve(strict=True) for name,value in receipt["roots"].items()}
     require(set(roots)=={"PACKAGE","ARTIFACTS","HEADERS"},"ROOT_SET")
-    permitted=[*roots.values(),Path(sys.base_prefix)/"lib"]
+    stdlib=Path(sysconfig.get_path("stdlib")).resolve(strict=True)
+    third_party=tuple((stdlib/name).resolve() for name in ("site-packages","dist-packages"))
+    permitted_parents=(*roots.values(),stdlib)
     def audit(event,args):
         if event=="open":
             if isinstance(args[0],(str,bytes,os.PathLike)):
                 path=Path(os.fsdecode(args[0])).resolve()
                 flags=args[2]
                 ancestor=(type(flags) is int and flags & os.O_PATH and flags & os.O_DIRECTORY
-                          and any(p.is_relative_to(path) for p in permitted))
-                require(any(path.is_relative_to(p) for p in permitted) or ancestor,"READ_OUTSIDE_RUNTIME")
+                          and any(p.is_relative_to(path) for p in permitted_parents))
+                in_stdlib=path.is_relative_to(stdlib) and not any(path.is_relative_to(p) for p in third_party)
+                require(ancestor or in_stdlib or any(path.is_relative_to(p) for p in roots.values()),
+                        "READ_OUTSIDE_RUNTIME")
             mode=args[1] or ""
             flags=args[2]
             require(not any(c in mode for c in "wax+"),"WRITE_DURING_VERIFY")
