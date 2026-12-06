@@ -29,7 +29,7 @@ def main():
     roots={name:Path(value).resolve(strict=True) for name,value in receipt["roots"].items()}
     require(set(roots)=={"PACKAGE","ARTIFACTS","HEADERS"},"ROOT_SET")
     stdlib=Path(sysconfig.get_path("stdlib")).resolve(strict=True)
-    third_party=(stdlib/"site-packages",stdlib/"dist-packages")
+    third_party=tuple((stdlib/name).resolve() for name in ("site-packages","dist-packages"))
     permitted_parents=(*roots.values(),stdlib)
     def audit(event,args):
         if event=="open":

@@ -746,9 +746,9 @@
       "sha256": "87b287eb08cd5dc49757c1a93724cf764b1c17f779f4567d9fcd13817bf1348c"
     },
     {
-      "bytes": 6858,
+      "bytes": 8024,
       "path": "tests/test_runtime_guard.py",
-      "sha256": "d861efda958ae72c748995f1ccc8910a64a208888160c40b550bcaedcd0cf80f"
+      "sha256": "e8b9e5381e532cfe84ea851679b8e1884f48e545bfe4f44dec8daba32fc4c966"
     },
     {
       "bytes": 15928,
@@ -816,9 +816,9 @@
       "sha256": "965d8a8efc7228f0b82a00c0ba9539a01f12a8c46a87a8b38140aaebbc68cd15"
     },
     {
-      "bytes": 4627,
+      "bytes": 4656,
       "path": "tools/runtime/verify.py",
-      "sha256": "b4967a63034ab4099445b0e194ae271e9db944774f7638ea27faccb7f6b90149"
+      "sha256": "f024f2c22b7fd3b1ed2454123848991596a661715588fb7a6bc67901c36a5614"
     },
     {
       "bytes": 12254,
