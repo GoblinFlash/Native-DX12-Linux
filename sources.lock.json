@@ -2,8 +2,8 @@
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/benchmark_results.yml",
-      "bytes": 2910,
-      "sha256": "1d5a05893ae9746d7ac7a8c082ec11050d400773db558250c5722b6fc4b0e3a7"
+      "bytes": 4150,
+      "sha256": "675bc8bdc956adab6870ff9e281d55340645a1bfce7ca47c5d6406e357ee2455"
     },
     {
       "bytes": 35149,
@@ -12,13 +12,13 @@
     },
     {
       "path": "NDX12_GPU_Benchmark/HOW_TO_RUN.md",
-      "bytes": 8743,
-      "sha256": "7a3cd3a3ef1ea897f24a59862f1baa8c2b4f51b8063dced101e7e295ca68963b"
+      "bytes": 5690,
+      "sha256": "67aeabd74efed228a829278e8b82dd009da926fb63b0439b28ecc6a05213fa19"
     },
     {
       "path": "NDX12_GPU_Benchmark/README.md",
-      "bytes": 7250,
-      "sha256": "b0fdd7871fd7c12126bb6e77202649f2e7d0329118239d88c8875329e892de3a"
+      "bytes": 12756,
+      "sha256": "a824920d38638c45b36f272e5a4808af1d75148c9dd8128df18d84e837c220b5"
     },
     {
       "path": "NDX12_GPU_Benchmark/RELEASE-v0.1.0.md",
@@ -27,13 +27,13 @@
     },
     {
       "path": "NDX12_GPU_Benchmark/SOURCE_AND_LICENSES.md",
-      "bytes": 3061,
-      "sha256": "954e3af39cc384f9b18396246f1ca663a0480369874ca615e0c261f67bd4fa6e"
+      "bytes": 5435,
+      "sha256": "d903646ced92576a9c981282d77ff55e905b707df5ed91dab35919458055abd7"
     },
     {
       "path": "NDX12_GPU_Benchmark/ndx12-install.py",
-      "bytes": 18475,
-      "sha256": "7bec0ee218c29fa390c6f1be3e7ba0eaefd18f9bb0050ee8acfd61531df66421"
+      "bytes": 21597,
+      "sha256": "e5ab43e95dde9d347ed66e4daed0811005bb00a37cdc0cc44b56372790fa3f4d"
     },
     {
       "bytes": 88231,
@@ -42,8 +42,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 4750,
-      "sha256": "673431b450501d0aea5041d553ae7222cf1b0fc174506d8277f21e6a1ad3435d"
+      "bytes": 8898,
+      "sha256": "04d3dba2b5536a747016c310504ad05302a120f53c7fabfcd4c6a84cf4eccf4e"
     },
     {
       "bytes": 6750,

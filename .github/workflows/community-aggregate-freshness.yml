@@ -54,6 +54,7 @@ jobs:
           py() { python3 -I -B ${{ matrix.flag }} "$@"; }
           export NDX12_TEST_ROOT="$RUNNER_TEMP/ndx12-cpu"
           mkdir -p "$NDX12_TEST_ROOT"
+          py -c 'import pathlib, runpy; runpy.run_path("build.py")["verify_sources"](pathlib.Path.cwd())'
           py tests/test_build.py
           py tests/test_runtime_guard.py
           # RelocationTests requires the pinned runtime-inputs from a completed build.
