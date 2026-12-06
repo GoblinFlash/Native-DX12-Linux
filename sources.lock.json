@@ -816,9 +816,9 @@
       "sha256": "965d8a8efc7228f0b82a00c0ba9539a01f12a8c46a87a8b38140aaebbc68cd15"
     },
     {
-      "bytes": 4330,
+      "bytes": 4627,
       "path": "tools/runtime/verify.py",
-      "sha256": "51638a579f79c6eae644b9ecd3ca870952470043baa136017310f7065ad66a16"
+      "sha256": "b4967a63034ab4099445b0e194ae271e9db944774f7638ea27faccb7f6b90149"
     },
     {
       "bytes": 12254,
