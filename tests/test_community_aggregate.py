@@ -177,19 +177,21 @@ class AggregateTests(unittest.TestCase):
 
     def test_future_release_has_separate_section_and_unknown_memory(self):
         """Catalogue admission alone does not invent future memory-backing evidence."""
-        api = seeded();api.issue = issue(version='v0.1.6')
-        p = ready();p['claimed_version'] = p['archive_version'] = 'v0.1.6'
+        version = 'v9999.0.0'  # Synthetic release outside the published result set.
+        api = seeded();api.issue = issue(version=version)
+        p = ready();p['claimed_version'] = p['archive_version'] = version
         p['source_revision'] = core.issue_fingerprint(api.issue)
         catalogue = copy.deepcopy(core.catalog())
-        catalogue['v0.1.6'] = catalogue['v0.1.5']
+        self.assertNotIn(version, catalogue)
+        catalogue[version] = catalogue['v0.1.5']
         before = {r['path']:r['sha'] for r in api.entries}
         with patch.object(core, 'catalog', return_value=catalogue):
             writer.publish(p, api, 12)
         files = draft_files(api)
-        self.assertEqual(json.loads(files[core.ROOT + 'NVIDIA/RTX_3060_Ti/v0.1.6/issue-12/memory-backing.json'])['native_dx12']['backing'],
+        self.assertEqual(json.loads(files[core.ROOT + f'NVIDIA/RTX_3060_Ti/{version}/issue-12/memory-backing.json'])['native_dx12']['backing'],
                          'UNKNOWN')
         root = files['Benchmark Results/README.md']
-        self.assertEqual(root.count('## Community Benchmark Data — v0.1.6'.encode()), 1)
+        self.assertEqual(root.count(f'## Community Benchmark Data — {version}'.encode()), 1)
         self.assertIn('## Community Benchmark Data — v0.1.5'.encode(), root)
         self.assertIn(b'Individual runs', root)
         for name, oid in before.items():
@@ -393,8 +395,11 @@ class AggregateTests(unittest.TestCase):
             root = Path(tmp)
             for name, raw in files.items():
                 path = root / name;path.parent.mkdir(parents=True, exist_ok=True);path.write_bytes(raw)
+            versions = {json.loads(raw)['archive_version'] for name, raw in files.items()
+                        if name.endswith('/record.json')}
+            self.assertTrue({'v0.1.4', 'v0.1.5'} <= versions)
             self.assertEqual(aggregate.verify(root, core),
-                             {'status': 'AGGREGATES_CURRENT', 'versions': ['v0.1.4', 'v0.1.5']})
+                             {'status': 'AGGREGATES_CURRENT', 'versions': sorted(versions)})
             self.assertEqual(files, {p.relative_to(root).as_posix(): p.read_bytes()
                                      for p in root.rglob('*') if p.is_file()})
 
