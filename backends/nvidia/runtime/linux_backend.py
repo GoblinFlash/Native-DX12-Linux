@@ -32,9 +32,11 @@ MAP_FIXED_NOREPLACE = 0x100000
 PAGE = 4096
 
 
-def reject(ok, reason):
+def reject(ok, reason, **details):
     if not ok:
-        raise A.Rejected(reason)
+        error = A.Rejected(reason)
+        error.details = details
+        raise error
 
 
 def sha(data):
@@ -442,7 +444,11 @@ class LinuxBackend(A.Backend):
         name, expected_node, codec, status_field = self.table[request]
         if name in ('IOCTL_RM_MAP_MEMORY_FD', 'IOCTL_RM_UNMAP_MEMORY'):
             reject(getattr(self, '_m1_owner', None) is None, 'M1_LEGACY_MAPPING_DISABLED')
-        reject(node == expected_node and type(data) is bytearray and len(data) == codec.size, 'IOCTL_SCHEMA')
+        reject(node == expected_node, 'IOCTL_SCHEMA', field='node', expected=expected_node)
+        reject(type(data) is bytearray, 'IOCTL_SCHEMA', field='buffer_type', expected='bytearray')
+        length = len(data)
+        reject(length == codec.size, 'IOCTL_SCHEMA',
+               field='buffer_length', expected=codec.size, received=length)
         reject(self.phase == ('CLEANUP' if name in CLEANUP_REQUESTS else 'ACTIVE'), 'IOCTL_PHASE')
         if name.startswith('IOCTL_'):
             reject(codec.size < 16384 and ((request >> 16) & 0x3fff) == codec.size, 'IOCTL_SIZE')
