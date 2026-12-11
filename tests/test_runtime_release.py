@@ -14,8 +14,9 @@ import stat
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 P=Path(__file__).resolve().parents[1]
 ABC='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
@@ -192,6 +193,130 @@ class BootstrapTests(unittest.TestCase):
             value=copy.deepcopy(base);value['host']['card']['device']=device
             f=root/(str(device)+'.json');f.write_text(json.dumps(value))
             with self.subTest(device=hex(device)),self.assertRaisesRegex(m.BootstrapError,reason):m.admit(str(f),pin(f)['sha256'])
+
+    def backend_fixture(self):
+        # Load the real source modules without the installer's relocation pins.
+        self.enterContext(patch.dict(sys.modules))
+        self.arena = load(P/'backends/nvidia/runtime/rm_arena.py', 'diagnostic_arena')
+        binding = types.ModuleType('replacement_inputs')
+        binding.arena = self.arena
+        sys.modules['replacement_inputs'] = binding
+        self.linux = load(P/'backends/nvidia/runtime/linux_backend.py', 'linux_backend')
+        self.abi = self.arena.Abi(P/'backends/nvidia/abi/abi.json')
+        self.ops = Mock(spec=self.linux.LinuxOps)
+        self.events = []
+        nodes = {
+            'ctl': self.linux.Node('/dev/nvidiactl', 195, 255),
+            'dev': self.linux.Node('/dev/nvidia0', 195, 0),
+            'uvm': self.linux.Node('/dev/nvidia-uvm', 511, 0),
+        }
+        self.backend = self.linux.LinuxBackend(self.abi, nodes, self.ops, [], self.events.append)
+        self.request = self.abi.const('IOCTL_CARD_INFO')
+        self.codec = self.abi.struct('nv_ioctl_card_info_t')
+        return self.codec.pack({})
+
+    def assert_schema_refusal(self, node, data, details):
+        before = bytes(data)
+        with self.assertRaises(self.arena.Rejected) as caught:
+            self.backend.ioctl(node, self.request, data)
+        self.assertEqual(caught.exception.args, ('IOCTL_SCHEMA',))
+        self.assertEqual(bytes(data), before)
+        self.assertEqual(self.ops.mock_calls, [])
+        self.assertEqual(self.events, [])
+        self.assertEqual(self.backend.phase, 'NEW')
+        self.assertEqual(self.backend.owners, [])
+        self.assertFalse(self.backend.pending)
+        self.assertIsNone(self.backend.failure)
+        self.assertEqual(getattr(caught.exception, 'details', None), details)
+
+    def test_ioctl_wrong_node(self):
+        data = self.backend_fixture()
+        self.assert_schema_refusal('CONFIDENTIAL_NODE', data, {'field': 'node', 'expected': 'ctl'})
+
+    def test_ioctl_wrong_buffer_type(self):
+        self.backend_fixture()
+        self.assert_schema_refusal('ctl', b'CONFIDENTIAL_BUFFER',
+                                   {'field': 'buffer_type', 'expected': 'bytearray'})
+
+    def test_ioctl_wrong_buffer_length(self):
+        data = self.backend_fixture()
+        data.append(0x5a)
+        self.assert_schema_refusal('ctl', data,
+                                  {'field': 'buffer_length', 'expected': self.codec.size,
+                                   'received': self.codec.size + 1})
+
+    def test_ioctl_valid_buffer_reaches_boundary(self):
+        data = self.backend_fixture()
+        self.backend.phase = 'ACTIVE'
+        self.backend.fds['ctl'] = 7
+        metadata = types.SimpleNamespace(st_mode=stat.S_IFCHR | 0o600,
+                                         st_dev=1, st_ino=2, st_rdev=os.makedev(195, 255))
+        self.ops.fstat.return_value = metadata
+        self.ops.fd_path.return_value = '/dev/nvidiactl'
+        self.ops.resolve.return_value = '/dev/nvidiactl'
+        self.backend.fd_identity['ctl'] = (1, 2, metadata.st_rdev, metadata.st_mode, '/dev/nvidiactl')
+        self.ops.ioctl.return_value = 0
+        self.assertEqual(self.backend.ioctl('ctl', self.request, data), 0)
+        self.ops.ioctl.assert_called_once_with(7, self.request, data)
+        self.assertEqual(self.backend.phase, 'ACTIVE')
+        self.assertEqual(len(self.events), 1)
+        self.assertEqual(self.events[0]['operation'], 'IOCTL_CARD_INFO')
+
+    def test_ioctl_request_and_phase_refusals_unchanged(self):
+        data = self.backend_fixture()
+        for request, wanted in [(False, 'IOCTL_REQUEST'), (self.request, 'IOCTL_PHASE')]:
+            with self.subTest(wanted=wanted), self.assertRaises(self.arena.Rejected) as caught:
+                self.backend.ioctl('ctl', request, data)
+            self.assertEqual(caught.exception.args, (wanted,))
+        self.assertEqual(self.ops.mock_calls, [])
+        self.assertEqual(self.events, [])
+
+    def test_ioctl_rejection_survives_acquisition_into_diagnostic(self):
+        self.backend_fixture()
+        bootstrap = load(P/'backends/nvidia/runtime/native_bootstrap.py', 'diagnostic_bootstrap')
+        request = self.arena.ArenaRequest(1, 2, 3, b'\x11' * 16, 7,
+                                         self.abi.const('NV01_MEMORY_SYSTEM'), 4096, 4096, 4, 5)
+        arena = self.arena.Arena(request, self.backend, self.abi)
+        parent = self.arena.Owner('parent', {})
+        parent.state = self.arena.CERTAIN
+        arena.owners.append(parent)
+        # Mismatched request and buffer schemas must refuse before acquisition.
+        with self.assertRaises(self.arena.Stop) as caught:
+            arena._run('initialize', lambda: arena._uvm_acquire(
+                'uvm', {}, 'UVM_INITIALIZE', 'NVOS21_PARAMETERS', {}, lambda: None))
+        error = caught.exception
+        self.assertEqual(error.reason, 'BACKEND_REJECTED')
+        self.assertEqual(type(error.__cause__), self.arena.Rejected)
+        self.assertEqual(error.__cause__.args, ('IOCTL_SCHEMA',))
+        self.assertEqual(arena.owners, [parent])
+        self.assertEqual(parent.state, self.arena.CERTAIN)
+        self.assertEqual(self.backend.phase, 'NEW')
+        self.assertEqual(arena.phase, self.arena.FAILED)
+        self.assertEqual(arena.failure[0], 'BACKEND_REJECTED')
+        self.assertEqual(self.ops.mock_calls, [])
+        directory = Path(tempfile.mkdtemp(prefix='ioctl-diagnostic-', dir=os.environ['NDX12_TEST_ROOT']))
+        root = types.SimpleNamespace(
+            registry=types.SimpleNamespace(phase='HELD', primary=error, result=None),
+            prepared=types.SimpleNamespace(
+                document={'memory': {'channel_region_profile': 'CPU_ONLY'}, 'evidence': str(directory)},
+                modules={'replacement_inputs': sys.modules['replacement_inputs']}),
+            nonce='CPU_ONLY', owners=arena.owners, events=[], diagnostic_fds=[],
+            journal=types.SimpleNamespace(last_event=None))
+        fsync = os.fsync
+        with patch.object(bootstrap.os, 'fsync', side_effect=lambda fd: None if fd == 2 else fsync(fd)):
+            bootstrap.report(root)
+        raw = (directory/'diagnostic.json').read_bytes()
+        result = json.loads(raw)
+        self.assertEqual(result['primary']['type'], 'Stop')
+        self.assertEqual(result['primary']['message'], str(error))
+        self.assertEqual(result['primary'].get('ioctl_schema'),
+                         {'field': 'buffer_length', 'expected': self.abi.struct('UVM_INITIALIZE_PARAMS').size,
+                          'received': self.abi.struct('NVOS21_PARAMETERS').size})
+        self.assertEqual(raw, root.diagnostic)
+        self.assertEqual(root.diagnostic_fds, [])
+        self.assertFalse((directory/'.diagnostic.pending').exists())
+        self.assertNotIn(b'CONFIDENTIAL_BUFFER', raw)
+        self.assertNotIn(str(directory).encode(), raw)
 
 
 def loader_negatives(receipt_path):
