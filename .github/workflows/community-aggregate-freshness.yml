@@ -56,6 +56,8 @@ jobs:
           mkdir -p "$NDX12_TEST_ROOT"
           py -c 'import pathlib, runpy; runpy.run_path("build.py")["verify_sources"](pathlib.Path.cwd())'
           py tests/test_build.py
+          py container/test_launcher.py
+          py tests/test_benchmark_installer.py
           py tests/test_runtime_guard.py
           # RelocationTests requires the pinned runtime-inputs from a completed build.
           py tests/test_runtime_release.py ReaderTests TargetTests BootstrapTests
