@@ -2,6 +2,7 @@
 """Bounded, data-only community intake. It never executes or extracts attachments."""
 import argparse
 import collections
+from contextlib import suppress
 import csv
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from fractions import Fraction
@@ -410,6 +411,13 @@ class DownloadRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(request, fp, code, msg, headers, newurl)
 
 
+def refuse_http_error(error, reason):
+    """Close the error response without letting a cleanup failure replace the HTTP refusal."""
+    with suppress(OSError):
+        error.close()
+    raise Refused(reason) from None
+
+
 def download(url, opener=None):
     """Fetch one supported attachment URL using bounded, unauthenticated reads.
 
@@ -437,7 +445,7 @@ def download(url, opener=None):
                 result.extend(block)
                 need(len(result) <= MAX_COMPRESSED, 'COMPRESSED_LIMIT')
     except urllib.error.HTTPError as error:
-        raise Refused('ATTACHMENT_GONE' if error.code in (404, 410) else 'ATTACHMENT_UNAVAILABLE') from None
+        refuse_http_error(error, 'ATTACHMENT_GONE' if error.code in (404, 410) else 'ATTACHMENT_UNAVAILABLE')
     except (OSError, urllib.error.URLError, ValueError):
         raise Refused('ATTACHMENT_UNAVAILABLE') from None
     return bytes(result)
@@ -1445,7 +1453,7 @@ class GitHub:
                 raw = response.read(MAX_API + 1)
             return load_json(raw, MAX_API)
         except urllib.error.HTTPError as error:
-            raise Refused('API_' + str(error.code)) from None
+            refuse_http_error(error, 'API_' + str(error.code))
         except (OSError, urllib.error.URLError):
             raise Refused('API_UNAVAILABLE') from None
 
