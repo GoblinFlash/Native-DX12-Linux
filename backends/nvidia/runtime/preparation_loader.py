@@ -2,6 +2,8 @@
 
 Original implementation from the stated loader requirements. The caller must
 pin this bootstrap and supply the expected manifest digest independently.
+The loader supplies module constants from the verified manifest before executing
+the pinned sources. Importing these modules directly skips that binding step.
 Trusted Python/stdlib and an exclusive process/module table are prerequisites.
 Not a portable package, sandbox, provenance certificate or hardware launcher.
 """
@@ -26,10 +28,7 @@ ORDER = ('replacement_inputs', 'linux_backend', 'channel_images', 'rm_channel',
          'process_retention', 'native_packet_publication', 'native_packet_completion',
          'native_execution_health', 'native_execution', 'native_execution_evidence', 'native_retirement',
          'bootstrap_identity')
-ARENA_NAME = '_ndx_replacement_arena_8dd78bd5408e2928'
 ORACLE_NAME = '_ndx_sort_data_oracle_4efff6756e877af8'
-PRIVATE = (ARENA_NAME, ORACLE_NAME)
-NAMES = ORDER + PRIVATE
 PACKAGE = HERE.parents[2]
 PATHS = {
     'replacement_inputs': PACKAGE / 'backends/nvidia/runtime/replacement_inputs.py',
@@ -197,7 +196,7 @@ def regular(path):
     return info
 
 
-def verify(manifest, expected_sha):
+def _verified_inputs(manifest, expected_sha):
     require(type(expected_sha) is str and len(expected_sha) == 64
             and all(c in '0123456789abcdef' for c in expected_sha), 'LOADER_DIGEST')
     manifest = Path(manifest)
@@ -223,7 +222,32 @@ def verify(manifest, expected_sha):
                 (entry['size'], entry['mode'], entry['sha256']), 'LOADER_SOURCE_PIN:' + name)
         require(len(content) == entry['size'], 'LOADER_SOURCE_LENGTH:' + name)
         snapshots[name] = content
+    return snapshots, entries
+
+
+def verify(manifest, expected_sha):
+    snapshots, _ = _verified_inputs(manifest, expected_sha)
     return snapshots
+
+
+def _module_pins(entries):
+    # Bind only these constants from the same manifest snapshot that passed verification.
+    def table(key):
+        entry = entries[key]
+        return PATHS[key].name, entry['sha256'], entry['size'], entry['mode']
+
+    return {
+        'replacement_inputs': {'ARENA_SHA': entries['arena']['sha256']},
+        'push_bits': {'TABLES': (table('input:push_fields.json'),
+                                 table('input:push-profile-extra-declarations.json'))},
+        'qmd_bits': {'TABLE_SHA': entries['input:qmd_fields.json']['sha256']},
+        'shader_info_check': {
+            'ABI_SHA': entries['input:shader_info_abi.json']['sha256'],
+            'INVENTORY_SHA': entries['input:packet-source-inventory.json']['sha256'],
+            'AFFINE_INVENTORY_SHA': entries['input:affine-program-inventory.json']['sha256'],
+        },
+        'packet_preparation': {'INPUTS_SHA': entries['input:packet-preparation-inputs.json']['sha256']},
+    }
 
 
 class Loader:
@@ -235,10 +259,14 @@ class Loader:
         require(self.phase == 'NEW', 'LOADER_CLOSED')
         self.phase = 'LOADING'
         created = {}
-        private_present = {name: name in sys.modules for name in PRIVATE}
+        private_present = {}
         try:
-            require(all(name not in sys.modules for name in NAMES), 'LOADER_MODULE_PRELOAD')
-            snapshots = verify(manifest, expected_sha)
+            require(all(name not in sys.modules for name in ORDER), 'LOADER_MODULE_PRELOAD')
+            snapshots, entries = _verified_inputs(manifest, expected_sha)
+            pins = _module_pins(entries)
+            arena_name = '_ndx_replacement_arena_' + entries['arena']['sha256'][:16]
+            private_present = {name: name in sys.modules for name in (arena_name, ORACLE_NAME)}
+            require(not any(private_present.values()), 'LOADER_MODULE_PRELOAD')
             # Syntax of the entire source set is checked before executing one file.
             compiled = {name: compile(snapshots[name], str(PATHS[name]), 'exec')
                         for name in ORDER}
@@ -248,15 +276,16 @@ class Loader:
                 require(name not in sys.modules, 'LOADER_MODULE_PRELOAD')
                 module = types.ModuleType(name)
                 module.__file__ = str(PATHS[name])
+                module.__dict__.update(pins.get(name, {}))
                 created[name] = module
                 sys.modules[name] = module
                 exec(compiled[name], module.__dict__)
                 # replacement_inputs itself compiles pinned team Arena bytes.
                 if name == 'replacement_inputs':
-                    arena = sys.modules.get(ARENA_NAME)
+                    arena = sys.modules.get(arena_name)
                     require(arena is module.arena and arena.__file__ == str(PATHS['arena']),
                             'LOADER_ARENA_BINDING')
-                    created[ARENA_NAME] = arena
+                    created[arena_name] = arena
                 if name == 'sort_data_layout':
                     oracle = sys.modules.get(ORACLE_NAME)
                     require(type(oracle) is types.ModuleType and oracle is module.B
@@ -271,7 +300,7 @@ class Loader:
                     del sys.modules[name]
             # A source module can fail after creating its private dependency but
             # before assigning arena/B. Pre-existing entries, even None, survive.
-            for name in PRIVATE:
+            for name in private_present:
                 if not private_present[name] and name in sys.modules:
                     del sys.modules[name]
             raise

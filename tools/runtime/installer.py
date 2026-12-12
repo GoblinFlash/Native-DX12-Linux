@@ -1,4 +1,8 @@
-"""Offline runtime materializer. Inputs are pinned source templates and built artifacts."""
+"""Offline runtime materializer for pinned sources and built artifacts.
+
+Version 3 copies source bytes unchanged. Version 2 templates relied on source
+rewriting and must be installed with their matching installer.
+"""
 import hashlib, json, os, re, stat, tempfile
 from pathlib import Path, PurePosixPath
 
@@ -142,7 +146,7 @@ def install(bundle, expected_lock, roots, authority):
     bundle=lexical(bundle);roots=roots_checked(roots,authority)
     lockraw=(bundle/'template-lock.json').read_bytes()
     require(digest(lockraw)==expected_lock,'LOCK_PIN')
-    lock=parse(lockraw);require(lock['schema']=='ndx12.runtime-templates.v2','LOCK_SCHEMA')
+    lock=parse(lockraw);require(lock['schema']=='ndx12.runtime-templates.v3','LOCK_SCHEMA')
     require(len(lock['source_paths'])==133 and len(set(lock['source_paths']))==133,'SOURCE_SET')
     require(all(not p.exists() for p in roots.values()),'DESTINATION_EXISTS')
     contents={};modes={};records={}
@@ -156,8 +160,8 @@ def install(bundle, expected_lock, roots, authority):
         if row['text']:
             b.decode()  # Still reject malformed text templates.
         contents[dest]=b;modes[dest]=row['mode'];records[dest]=row
-    # Fixed point over source hashes and manifest entries, all in memory.
-    initial=dict(contents);identities={r['baseline_sha256']:p for p,r in records.items()}
+    # Only JSON manifests can change. One manifest may pin another.
+    initial=dict(contents)
     for _ in range(16):
         before=dict(contents)
         for p,base in initial.items():
@@ -175,18 +179,6 @@ def install(bundle, expected_lock, roots, authority):
                     elif isinstance(v,list):
                         for x in v:pin(x)
                 pin(obj);contents[p]=encode(obj) if row['repin_json'] else base
-            elif p.parent==roots['PACKAGE']/'backends/nvidia/runtime':
-                s=base.decode()
-                for old,target in identities.items():
-                    s=s.replace(old,digest(contents[target]))
-                    s=s.replace(old[:16],digest(contents[target])[:16])
-                # Existing push-size guard follows exact reserialized source table.
-                for old,target in identities.items():
-                    if target.name in ('push_extra_fields.json','push_fields.json'):
-                        n=records[target]['baseline_bytes']
-                        s=s.replace(repr(digest(contents[target]))+', '+str(n)+',',
-                                    repr(digest(contents[target]))+', '+str(len(contents[target]))+',')
-                contents[p]=s.encode()
         if contents==before:break
     else:raise ValueError('PIN_CYCLE_OR_NONCONVERGENCE')
     _write_installation(contents, modes, roots, authority)

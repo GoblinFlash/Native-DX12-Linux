@@ -82,12 +82,65 @@ class RelocationTests(unittest.TestCase):
             self.assertNotIn(str(self.directory).encode(),raw)
             self.assertNotIn(b'/home/',raw)
 
+    def test_installed_sources_match_templates(self):
+        rows = json.loads((self.bundle/'template-lock.json').read_bytes())['files']
+        for root, receipt in self.receipts:
+            installed = {Path(r['path']): r for r in json.loads(receipt.read_bytes())['files']}
+            for row in rows:
+                if row['repin_json']:
+                    continue
+                group, relative = row['locator'].split('/', 1)
+                path = root/group.strip('@').lower()/relative
+                with self.subTest(root=root.name, template=row['template']):
+                    raw = (self.bundle/row['template']).read_bytes()
+                    self.assertEqual(path.read_bytes(), raw)
+                    self.assertEqual(installed[path]['sha256'], hashlib.sha256(raw).hexdigest())
+                    self.assertEqual(installed[path]['bytes'], len(raw))
+                    self.assertEqual(stat.S_IMODE(path.stat().st_mode), row['mode'])
+
     def test_real_consumers_both_locations(self):
         for _,receipt in self.receipts:
             argv=[sys.executable,'-I','-B']+(['-O'] if not __debug__ else [])
             q=subprocess.run(argv+[str(P/'tools/runtime/verify.py'),str(receipt)],capture_output=True,text=True)
             self.assertEqual(q.returncode,0,q.stderr)
             self.assertEqual(json.loads(q.stdout)['runtime_pins'],81)
+
+    def test_verified_pin_consumers(self):
+        self.enterContext(patch.dict(sys.modules))
+        root, receipt = self.receipts[0]
+        loader = load(root/'package/backends/nvidia/runtime/preparation_loader.py', 'pin_loader')
+        manifest = root/'package/backends/nvidia/data/runtime_inputs.json'
+        digest = json.loads(receipt.read_bytes())['manifest_sha256']
+        arena_name = '_ndx_replacement_arena_' + json.loads(manifest.read_bytes())['entries']['arena']['sha256'][:16]
+        with patch.dict(sys.modules, {arena_name: None}):
+            with self.assertRaisesRegex(ValueError, 'LOADER_MODULE_PRELOAD'):
+                loader.Loader().load(manifest, digest)
+            self.assertIsNone(sys.modules[arena_name])
+        modules = loader.Loader().load(manifest, digest)
+        self.assertIs(modules[arena_name], modules['replacement_inputs'].arena)
+        shader = modules['shader_info_check']
+        push = modules['push_bits'].declarations
+        cases = [
+            ('push_fields.json', push, 'PUSH_TABLE_PIN'),
+            ('push_extra_fields.json', push, 'PUSH_TABLE_PIN'),
+            ('qmd_fields.json', modules['qmd_bits'].fields, 'QMD_FIELDS_PIN'),
+            ('shader_info_abi.json', shader.abi, 'INFO_INPUT_PIN'),
+            ('parallel_sort_programs.json', shader.inspect, 'INFO_INPUT_PIN'),
+            ('affine_programs.json', shader.inspect_affine, 'INFO_INPUT_PIN'),
+            ('packet_inputs.json', modules['packet_preparation'].input_pins, 'INFO_INPUT_PIN'),
+        ]
+        for name, consume, reason in cases:
+            with self.subTest(name=name):
+                path = manifest.parent/name
+                raw = path.read_bytes()
+                # Change one byte without changing the size or mode.
+                try:
+                    path.write_bytes(b'!' + raw[1:])
+                    with self.assertRaisesRegex(ValueError, reason):
+                        consume()
+                finally:
+                    path.write_bytes(raw)
+                consume()
 
     def test_loader_negative_consumers(self):
         argv=[sys.executable,'-I','-B']+(['-O'] if not __debug__ else [])
@@ -180,6 +233,43 @@ class TargetTests(unittest.TestCase):
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_installer_rejects_legacy_templates_before_write(self):
+        installer = load(P/'tools/runtime/installer.py', 'legacy_installer')
+        root = Path(tempfile.mkdtemp(prefix='legacy-install-', dir=os.environ['NDX12_TEST_ROOT']))
+        raw = json.dumps({'schema': 'ndx12.runtime-templates.v2'}).encode()
+        (root/'template-lock.json').write_bytes(raw)
+        authority = root/'dest'
+        roots = {k: authority/k.lower() for k in ('PACKAGE', 'ARTIFACTS', 'HEADERS')}
+        with self.assertRaisesRegex(ValueError, 'LOCK_SCHEMA'):
+            installer.install(root, hashlib.sha256(raw).hexdigest(), roots, authority)
+        self.assertFalse(authority.exists())
+
+    def test_installer_preserves_hash_literals_in_source(self):
+        installer = load(P/'tools/runtime/installer.py', 'source_installer')
+        lock = json.loads((P/'tools/runtime/templates.json').read_bytes())
+        root = Path(tempfile.mkdtemp(prefix='source-install-', dir=os.environ['NDX12_TEST_ROOT']))
+        bundle = root/'bundle'
+        # Only package templates are needed to exercise source copying in CPU CI.
+        lock['files'] = [r for r in lock['files'] if r['locator'].startswith('@PACKAGE@/')]
+        table = next(r for r in lock['files'] if r['locator'].endswith('/push_fields.json'))
+        old = table['baseline_sha256']
+        literal = f"\n# {old[:16]}\nprobe = ('{old}', {table['baseline_bytes']}, 0o664)\n"
+        source = 'backends/nvidia/runtime/push_bits.py'
+        for row in lock['files']:
+            path = row['locator'].removeprefix('@PACKAGE@/')
+            data = (P/path).read_bytes()
+            if path == source:
+                data += literal.encode()
+                row.update(template_bytes=len(data), template_sha256=hashlib.sha256(data).hexdigest())
+            dest = bundle/row['template']
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+        raw = json.dumps(lock).encode()
+        (bundle/'template-lock.json').write_bytes(raw)
+        roots = {k: root/k.lower() for k in ('PACKAGE', 'ARTIFACTS', 'HEADERS')}
+        installer.install(bundle, hashlib.sha256(raw).hexdigest(), roots, root)
+        self.assertEqual((roots['PACKAGE']/source).read_bytes(), (P/source).read_bytes() + literal.encode())
+
     def test_actual_admit_rejects_wrong_pci_before_admission(self):
         m=load(P/'backends/nvidia/runtime/native_bootstrap.py','profile_subject')
         root=Path(tempfile.mkdtemp(prefix='pci-plan-',dir=Path(os.environ['NDX12_TEST_ROOT']).resolve(strict=True)))

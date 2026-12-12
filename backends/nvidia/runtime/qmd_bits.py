@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib
 import json
 
-TABLE_SHA = '45934cb38bfc01c6ed5260bb3560efef3d4d0a1cf389036c4ca8d703b2baee62'
+TABLE_SHA: str  # Bound by preparation_loader after manifest verification.
 
 
 def require(ok, reason):

@@ -788,8 +788,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/packet_preparation.py",
-      "template_bytes": 23857,
-      "template_sha256": "9dd4f4964a8c2ce468a52bca3dc739e3c85a334ba0ba2e32b06cfcf1062b8b63",
+      "template_bytes": 23853,
+      "template_sha256": "fc583ff64ed936fade4b7ad3f2cfed70bd85bcce55a625031efdfa21273f13bd",
       "text": true
     },
     {
@@ -832,8 +832,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/preparation_loader.py",
-      "template_bytes": 15600,
-      "template_sha256": "758d1e5d0e315c4233143c1b59cf7e9227474610e451f9e6d3bebbb8dfc20d89",
+      "template_bytes": 17096,
+      "template_sha256": "319aec7ba7442f27da2d575e3238f205aa2bfa682a4cb6f85240d06b3f1de187",
       "text": true
     },
     {
@@ -898,8 +898,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/push_bits.py",
-      "template_bytes": 2194,
-      "template_sha256": "e1416c2d364ae5f192fce241ceacd1a9401706507d4e0ef03890c3b893ca71c2",
+      "template_bytes": 2057,
+      "template_sha256": "0d0018aca131340de1887b9692ef458480ec3911ac2b18dbb8c1d4f8e8db31c2",
       "text": true
     },
     {
@@ -920,8 +920,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/qmd_bits.py",
-      "template_bytes": 1288,
-      "template_sha256": "416d3d2391cd75b5620a0440937c7e356e2623346dcd33a15cb121398687058a",
+      "template_bytes": 1284,
+      "template_sha256": "9a63dddbdd4f0cbc66d49be593962dfa1d6655c8b9642d3905ee26a4d9a9966d",
       "text": true
     },
     {
@@ -942,8 +942,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/replacement_inputs.py",
-      "template_bytes": 1166,
-      "template_sha256": "0e68f136aa90f92baa6b129e700af2d2f765fa7282b41b8395734743cdd64432",
+      "template_bytes": 1162,
+      "template_sha256": "02ab175e112a716bddcf529984f8aca7aa6ab48943a0ea5d445222031a38b4ab",
       "text": true
     },
     {
@@ -975,8 +975,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/shader_info_check.py",
-      "template_bytes": 11447,
-      "template_sha256": "9ec3e6c445bcdbde5ae82bf94b5d2087a1c5dc06d54a6b3dba95ac68179ce36e",
+      "template_bytes": 11435,
+      "template_sha256": "d6de40925edad70486a0afff7bc6a8f51d322e69f65f5435a2604bfcb81a683a",
       "text": true
     },
     {
@@ -1948,7 +1948,7 @@
       "text": false
     }
   ],
-  "schema": "ndx12.runtime-templates.v2",
+  "schema": "ndx12.runtime-templates.v3",
   "source_paths": [
     "backends/amd/backend_radeonsi.c",
     "backends/amd/backend_radeonsi.h",
