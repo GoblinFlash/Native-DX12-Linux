@@ -10,6 +10,62 @@ Native DX12 Linux is an **experimental native Linux Direct3D 12 subset**. It doe
 
 A DXIL/SPIR-V conversion step does not by itself mean that Vulkan is used as the runtime. Do not claim full D3D12 compatibility, working games or general performance superiority without matching end-to-end evidence.
 
+## Project map
+
+| Area | Where to start | Purpose |
+| --- | --- | --- |
+| D3D12 frontend | `include/`, `src/frontend/` | Public interfaces and native runtime implementation. |
+| Shader compilation | `src/compiler/dxil/`, `backends/nvidia/compiler/` | DXIL processing and NVIDIA shader compilation. |
+| NVIDIA runtime | `backends/nvidia/runtime/` | Device access, memory management, submission, synchronization and readback. |
+| NVIDIA ABI | `backends/nvidia/abi/abi.json` | Driver constants and binary layouts. |
+| AMD and Intel | `backends/amd/`, `backends/intel/` | Vendor-specific implementations. |
+| Build and dependencies | `build.py`, `deps/`, `container/` | Dependency preparation, CPU builds and container execution. |
+| Runtime installation | `tools/runtime/` | Offline installation and verification of runtime inputs. |
+| Source integrity | `sources.lock.json`, `tools/runtime/templates.json` | Source pins and runtime templates. |
+| Tests | [tests/](tests/README.md) | CPU checks, fixtures and hardware-specific test programs. |
+| GPU benchmark | `NDX12_GPU_Benchmark/` | Benchmark installation, usage and release notes. |
+| Community reporting | [.github/scripts/](.github/scripts/README.md), `.github/workflows/` | Intake, validation, reporting and CI. |
+| Benchmark results | [Benchmark Results/](Benchmark%20Results/README.md) | Recorded experiments, community submissions and generated reports. |
+| Documentation | [docs/](docs/validation.md) | Build instructions, prerequisites and validation limits. |
+
+### NVIDIA runtime entry points
+
+Under `backends/nvidia/runtime/`, start with the file that handles the operation.
+
+- `native_bootstrap.py` checks startup requirements.
+- `linux_backend.py` handles Linux system calls and driver communication.
+- `native_execution.py` coordinates execution.
+- `native_packet_publication.py` publishes command packets.
+- `native_packet_completion.py` checks completion.
+- `native_retirement.py` releases resources after execution.
+
+### CPU checks
+
+From the repository root, run the same source checks and CPU tests as the [PR workflow](.github/workflows/community-aggregate-freshness.yml) in both normal and optimized (`-O`) modes.
+
+```sh
+python3 -I -B tests/run_cpu.py
+```
+
+- Use `--mode normal` or `--mode optimized` to run a single mode. The runner stops at the first failing group.
+- Each mode prints its own output directory under the system temporary directory. To keep results elsewhere, set `NDX12_TEST_ROOT` to an existing directory outside the checkout.
+- The [community tests](.github/scripts/README.md#cpu-only-verification) require Node.js on `PATH`.
+- Run [relocation tests](docs/validation.md#cpu-regression-checks) separately with runtime inputs from a completed build.
+
+Check generated community reports separately.
+
+```sh
+python3 -I -B .github/scripts/community_aggregate.py --verify-root .
+```
+
+### Working with project data
+
+- Investigate unexpected changes to pinned inputs before updating hashes.
+- Never edit generated files or generated sections under `Benchmark Results/` by hand. Use the [reporting tools](.github/scripts/README.md).
+- Preserve historical measurements, failed experiments and curated records. Obtain explicit maintainer approval before correcting them.
+- Keep build outputs, dependency caches and test evidence outside the source tree.
+- Follow the [writing rules](#writing-rules) for code comments, documentation and commit messages.
+
 ## Before making changes
 
 1. Read the relevant source and documentation. Check existing Issues and pull requests before starting a duplicate task.
