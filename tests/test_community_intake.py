@@ -554,14 +554,32 @@ class IntakeTests(unittest.TestCase):
             with self.subTest(value=value):self.assertEqual(core.prepare(x, bundle())['reason'], 'DRIVER_MISMATCH')
 
     def test_attachment_http_permanent_vs_transient_failures(self):
-        """Map HTTP404/410 to permanent absence and other HTTP errors to retryable failure."""
+        """Close each HTTP error response and distinguish missing attachments from retryable failures."""
         url = 'https://github.com/user-attachments/files/123/share-results.tar.gz'
         for code in (404, 410, 403, 429, 500):
             opener = mock.Mock()
-            opener.open.side_effect = core.urllib.error.HTTPError(url, code, 'PRIVATE_HTTP_MESSAGE', {}, None)
+            error = core.urllib.error.HTTPError(url, code, 'PRIVATE_HTTP_MESSAGE', {}, None)
+            opener.open.side_effect = error
             reason = 'ATTACHMENT_GONE' if code in (404, 410) else 'ATTACHMENT_UNAVAILABLE'
-            with self.subTest(code=code), self.assertRaisesRegex(core.Refused, '^'+reason+'$'):
-                core.download(url, opener)
+            with self.subTest(code=code):
+                with self.assertRaisesRegex(core.Refused, '^'+reason+'$'):
+                    core.download(url, opener)
+                self.assertTrue(error.closed)
+
+    def test_http_close_failure_preserves_refusal(self):
+        """Keep a missing attachment classified as permanent even if cleanup fails."""
+        class Response(io.BytesIO):
+            def close(self):
+                super().close()
+                raise OSError('fixture close failed')
+
+        url = 'https://github.com/user-attachments/files/123/share-results.tar.gz'
+        opener = mock.Mock()
+        body = Response()
+        opener.open.side_effect = core.urllib.error.HTTPError(url, 404, 'Not Found', {}, body)
+        with self.assertRaisesRegex(core.Refused, '^ATTACHMENT_GONE$'):
+            core.download(url, opener)
+        self.assertTrue(body.closed)
 
     def test_transient_download_creates_no_proposal_or_ready_output(self):
         """Ensure retryable attachment failures create no proposal, ready marker or API writes."""
@@ -1025,6 +1043,17 @@ class IntakeTests(unittest.TestCase):
         for method in ('PATCH', 'DELETE', 'PUT'):
             with self.subTest(method=method), self.assertRaisesRegex(core.Refused, '^API_WRITE_DISABLED$'):
                 core.GitHub('NOT_A_REAL_TOKEN', writable=True).request(method, 'issues/12')
+
+    def test_api_http_error_closes_response(self):
+        """Close the API error response and expose only the status code."""
+        opener = mock.Mock()
+        body = io.BytesIO(b'private response')
+        url = 'https://api.github.com/repos/' + core.REPOSITORY + '/issues/12'
+        opener.open.side_effect = core.urllib.error.HTTPError(url, 403, 'PRIVATE_HTTP_MESSAGE', {}, body)
+        api = core.GitHub('NOT_A_REAL_TOKEN', opener=opener)
+        with self.assertRaisesRegex(core.Refused, '^API_403$'):
+            api.get('issues/12')
+        self.assertTrue(body.closed)
 
     def test_real_api_client_accepts_compare_but_not_traversal(self):
         """Allow the compare endpoint and refuse absolute/encoded/traversing API paths."""
