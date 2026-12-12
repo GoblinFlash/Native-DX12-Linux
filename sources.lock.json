@@ -346,9 +346,9 @@
       "sha256": "0ca8953006f7d8914a267a82ac1d63594e543b3690e836fa8bacf78bfc993522"
     },
     {
-      "bytes": 28044,
+      "bytes": 28539,
       "path": "backends/nvidia/runtime/linux_backend.py",
-      "sha256": "50212c4be074ceb7b31db93f1b97549ba1a910b3270fc7a685550ff899740457"
+      "sha256": "bcbc3774ca8315fbc94ce7b470e1b26b2c9122774a98002b86d836a177fd73bd"
     },
     {
       "bytes": 5257,
@@ -366,9 +366,9 @@
       "sha256": "a464e7beead287aa64837a3d2e7c17b4fd7760af3287f0abaa3445735a654d2a"
     },
     {
-      "bytes": 25440,
+      "bytes": 25465,
       "path": "backends/nvidia/runtime/native_bootstrap.py",
-      "sha256": "d2e14b9fe0c5779e4e1191cfbd170f73b29e0b040a0e5b8f43db975f4df3d81d"
+      "sha256": "a467c985d2f30c8899db1e120d4c1149b991dc32756b8458a92308d8af0175b3"
     },
     {
       "bytes": 7909,
@@ -751,9 +751,9 @@
       "sha256": "e8b9e5381e532cfe84ea851679b8e1884f48e545bfe4f44dec8daba32fc4c966"
     },
     {
-      "bytes": 22827,
+      "bytes": 26264,
       "path": "tests/test_runtime_release.py",
-      "sha256": "07824dbe304dcd7041e6fb354917d2cf4865cae70e2068f5e9f6473c091522ed"
+      "sha256": "f3119159c7e5d88ce2b3ea9f7e2035e9badf34724f671af9151018799f44ebcf"
     },
     {
       "bytes": 1331,
@@ -813,7 +813,7 @@
     {
       "bytes": 91051,
       "path": "tools/runtime/templates.json",
-      "sha256": "3e3a9042249bb3c5fe185bb51135afcf81b0d9edacb021e47c7b8c6ae7cc09f0"
+      "sha256": "a27b51fbcb56cda1dd9112f9d2cac4e75ab2bf4ef74bcb588aaddf5a7c1f1301"
     },
     {
       "bytes": 4656,

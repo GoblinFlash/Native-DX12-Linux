@@ -656,8 +656,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/linux_backend.py",
-      "template_bytes": 28044,
-      "template_sha256": "50212c4be074ceb7b31db93f1b97549ba1a910b3270fc7a685550ff899740457",
+      "template_bytes": 28539,
+      "template_sha256": "bcbc3774ca8315fbc94ce7b470e1b26b2c9122774a98002b86d836a177fd73bd",
       "text": true
     },
     {
@@ -700,8 +700,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/native_bootstrap.py",
-      "template_bytes": 25440,
-      "template_sha256": "d2e14b9fe0c5779e4e1191cfbd170f73b29e0b040a0e5b8f43db975f4df3d81d",
+      "template_bytes": 25465,
+      "template_sha256": "a467c985d2f30c8899db1e120d4c1149b991dc32756b8458a92308d8af0175b3",
       "text": true
     },
     {
