@@ -5,10 +5,8 @@ import json
 import stat
 
 HERE = Path(__file__).resolve().parent
-TABLES = (
-    ('push_fields.json', '7bf7fd7c0f488d9f17afbd4bd9af405b144b1a4505eb51e0065463376783dec1', 51825, 0o664),
-    ('push_extra_fields.json', '1d62442fd52e86ea96a3ff806a6fa5245a6ecea6e94de3590d08cccd0e1760bb', 6129, 0o664),
-)
+# Verified (filename, SHA-256, size, mode) records supplied by preparation_loader.
+TABLES: tuple
 
 
 def require(ok, reason):

@@ -11,8 +11,8 @@ import re
 import stat
 
 HERE = Path(__file__).resolve().parent
-ABI_SHA = '1037557f3650fd506069a8000cae44effa7c80ce9acb1b55de8e4e3574ea7687'
-INVENTORY_SHA = '561c74c38e47471fff27837f0cddea0766435f6faa8a9c32d1aef1c351f65703'
+ABI_SHA: str  # Bound by preparation_loader after manifest verification.
+INVENTORY_SHA: str  # Bound by preparation_loader after manifest verification.
 KINDS = ('count', 'reduce', 'scan', 'scanadd', 'scatter')
 SCALARS = ('stage', 'sm', 'num_gprs', 'num_control_barriers', 'max_warps_per_sm',
            'num_instrs', 'num_static_cycles', 'num_spills_to_mem', 'num_fills_from_mem',
@@ -161,7 +161,7 @@ def inspect():
                 artifact_count=20, qmd_semantics_checked=False, gpu_executed=False)
 
 
-AFFINE_INVENTORY_SHA = '45f4c504da82a3d0733c464259f83a8c22ef19403d1502798b5cd35bf66bdbdf'
+AFFINE_INVENTORY_SHA: str  # Bound by preparation_loader after manifest verification.
 
 
 def _affine_exact(actual, wanted):

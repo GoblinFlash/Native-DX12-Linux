@@ -6,7 +6,7 @@ import types
 
 ROOT = Path(__file__).resolve().parent.parent
 INPUT = ROOT / 'runtime'
-ARENA_SHA = '8dd78bd5408e29281ac3953dbfd2abaddd7cb04e8d8050d970ff95b84d88c821'
+ARENA_SHA: str  # Bound by preparation_loader after manifest verification.
 ABI_SHA = '0fa893036bc32828bd96bb29659ea57caecd879a67160686eff53de610b21a07'
 
 

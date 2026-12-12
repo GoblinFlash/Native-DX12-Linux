@@ -406,9 +406,9 @@
       "sha256": "d2b8688eb75ced0078518c06126ebf2c9f81c26f8ccf8f8a36723d34c7598611"
     },
     {
-      "bytes": 23857,
+      "bytes": 23853,
       "path": "backends/nvidia/runtime/packet_preparation.py",
-      "sha256": "9dd4f4964a8c2ce468a52bca3dc739e3c85a334ba0ba2e32b06cfcf1062b8b63"
+      "sha256": "fc583ff64ed936fade4b7ad3f2cfed70bd85bcce55a625031efdfa21273f13bd"
     },
     {
       "bytes": 26643,
@@ -426,9 +426,9 @@
       "sha256": "fac3029608cb96a060363f04b59f958158b60d12184ce58a298f2800fb56fe70"
     },
     {
-      "bytes": 15600,
+      "bytes": 17096,
       "path": "backends/nvidia/runtime/preparation_loader.py",
-      "sha256": "758d1e5d0e315c4233143c1b59cf7e9227474610e451f9e6d3bebbb8dfc20d89"
+      "sha256": "319aec7ba7442f27da2d575e3238f205aa2bfa682a4cb6f85240d06b3f1de187"
     },
     {
       "bytes": 4271,
@@ -456,9 +456,9 @@
       "sha256": "11f96eb26091b189522db8eacdd77690018f263984e8c8e929c78ee52fdbafb7"
     },
     {
-      "bytes": 2194,
+      "bytes": 2057,
       "path": "backends/nvidia/runtime/push_bits.py",
-      "sha256": "e1416c2d364ae5f192fce241ceacd1a9401706507d4e0ef03890c3b893ca71c2"
+      "sha256": "0d0018aca131340de1887b9692ef458480ec3911ac2b18dbb8c1d4f8e8db31c2"
     },
     {
       "bytes": 11231,
@@ -466,9 +466,9 @@
       "sha256": "61a7f6fc77d0a66013f3d7866b93081a86e311c1fc91f47cf1857a87254dea40"
     },
     {
-      "bytes": 1288,
+      "bytes": 1284,
       "path": "backends/nvidia/runtime/qmd_bits.py",
-      "sha256": "416d3d2391cd75b5620a0440937c7e356e2623346dcd33a15cb121398687058a"
+      "sha256": "9a63dddbdd4f0cbc66d49be593962dfa1d6655c8b9642d3905ee26a4d9a9966d"
     },
     {
       "bytes": 4086,
@@ -476,9 +476,9 @@
       "sha256": "cd4e8b1a7fc204a98ea1d5277b97250da216051d4e0c7ed94f8720e810ac0030"
     },
     {
-      "bytes": 1166,
+      "bytes": 1162,
       "path": "backends/nvidia/runtime/replacement_inputs.py",
-      "sha256": "0e68f136aa90f92baa6b129e700af2d2f765fa7282b41b8395734743cdd64432"
+      "sha256": "02ab175e112a716bddcf529984f8aca7aa6ab48943a0ea5d445222031a38b4ab"
     },
     {
       "bytes": 43943,
@@ -491,9 +491,9 @@
       "sha256": "dbe93e7f5ac23f8b94b08e192e1488cad1f591b2f61a88cd9531bee09e945662"
     },
     {
-      "bytes": 11447,
+      "bytes": 11435,
       "path": "backends/nvidia/runtime/shader_info_check.py",
-      "sha256": "9ec3e6c445bcdbde5ae82bf94b5d2087a1c5dc06d54a6b3dba95ac68179ce36e"
+      "sha256": "d6de40925edad70486a0afff7bc6a8f51d322e69f65f5435a2604bfcb81a683a"
     },
     {
       "bytes": 3736,
@@ -751,9 +751,9 @@
       "sha256": "e8b9e5381e532cfe84ea851679b8e1884f48e545bfe4f44dec8daba32fc4c966"
     },
     {
-      "bytes": 26264,
+      "bytes": 31560,
       "path": "tests/test_runtime_release.py",
-      "sha256": "f3119159c7e5d88ce2b3ea9f7e2035e9badf34724f671af9151018799f44ebcf"
+      "sha256": "6bb452e85b2c1c2fcf41c3aed02b50eafeebf8e0b8e82499713aeaf9a4ab7a9c"
     },
     {
       "bytes": 1331,
@@ -806,14 +806,14 @@
       "sha256": "2e63c30602838eeb107d5ccea2bdb5fa5fb2c856391b90d41598053f471105fe"
     },
     {
-      "bytes": 10105,
+      "bytes": 9361,
       "path": "tools/runtime/installer.py",
-      "sha256": "2b929b315eeacb16be41ab297781d54d85ff11b5b64816979737bf149390d443"
+      "sha256": "a0c4cc2f78854a140770984f699698371dc792949a437d35a385ede131275984"
     },
     {
       "bytes": 91051,
       "path": "tools/runtime/templates.json",
-      "sha256": "a27b51fbcb56cda1dd9112f9d2cac4e75ab2bf4ef74bcb588aaddf5a7c1f1301"
+      "sha256": "16f4154e4c01f572eb5fb039663533c12854b96e294438b0bdd58c599b1318c7"
     },
     {
       "bytes": 4656,

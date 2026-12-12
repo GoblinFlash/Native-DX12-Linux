@@ -19,7 +19,7 @@ from replacement_inputs import arena as A
 
 P = CI.P
 HERE = Path(__file__).resolve().parent
-INPUTS_SHA = '00f62a97026233e9c0da5c173f406a42e01efd4370dbfc733206334c213243bf'
+INPUTS_SHA: str  # Bound by preparation_loader after manifest verification.
 
 
 def input_pins():
