@@ -127,12 +127,21 @@ Before enabling intake, maintainers review workflow changes under repository cod
 
 ## CPU-only verification
 
-From the repository root, with Python 3.10 or newer, its standard library, and Node.js on `PATH` for the real JavaScript GPU-categorizer test:
+Run the community intake and reporting tests from the repository root with Python 3.10 or newer (standard library only). The JavaScript GPU categorizer test also requires `node` on `PATH`.
+
+This Bash block runs each of the four [CI test groups](../workflows/community-aggregate-freshness.yml) first in normal mode and then with `-O`. It stops if any group fails.
 
 ```bash
-python3 -I -B -m unittest discover -s tests -v
-python3 -I -O -B -m unittest discover -s tests -v
+(
+  set -e
+  for pattern in 'test_community*.py' 'test_intake*.py' 'test_pr19_intake.py' 'test_memory_backing.py'; do
+    python3 -I -B -m unittest discover -s tests -p "$pattern" -v
+    python3 -I -O -B -m unittest discover -s tests -p "$pattern" -v
+  done
+)
 ```
+
+These tests run without `NDX12_TEST_ROOT` or `NDX12_RUNTIME_INPUTS`. For build, runtime guard and relocation tests, see [Build and CPU validation](../../docs/validation.md#cpu-regression-checks).
 
 Tests generate deterministic synthetic bundles and use a stateful fake API for every write. They cover numeric output, exact categories/releases, malformed and adversarial archives, privacy, bounded network reads, stale Issues, duplicate events, protected curated records and orphan-branch recovery. Temporary fixtures use Python's configured temp directory; set `TMPDIR` to a dedicated temporary directory when needed. Tests do not contact GitHub, start GPUs, build runtimes or authenticate a real token.
 
