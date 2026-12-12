@@ -215,6 +215,68 @@ class BootstrapTests(unittest.TestCase):
         self.codec = self.abi.struct('nv_ioctl_card_info_t')
         return self.codec.pack({})
 
+    def test_node_spec_refusals(self):
+        self.backend_fixture()
+        node = self.linux.Node
+        path = '/dev/nvidia0'
+        cases = [
+            (None, 'node', 'Node'),
+            (node(None, 0, 0), 'path', 'str'),
+            (node('/other/device', 0, 0), 'path', '/dev/ prefix'),
+            (node('/dev/../device', 0, 0), 'path', 'no parent components'),
+            (node('/dev/device\x00', 0, 0), 'path', 'no NUL'),
+            (node(path, False, 0), 'major', 'int'),
+            (node(path, 0, True), 'minor', 'int'),
+            (node(path, -1, 0), 'major', 'nonnegative'),
+            (node(path, 0, -1), 'minor', 'nonnegative'),
+        ]
+        for invalid, field, expected in cases:
+            with self.subTest(field=field, expected=expected):
+                nodes = dict(self.backend.nodes, dev=invalid)
+                owners = []
+                with self.assertRaises(self.arena.Rejected) as caught:
+                    self.linux.LinuxBackend(self.abi, nodes, self.ops, owners, self.events.append)
+                self.assertIs(type(caught.exception), self.arena.Rejected)
+                self.assertEqual(caught.exception.args, ('NODE_SPEC',))
+                self.assertEqual(owners, [])
+                self.assertEqual(self.events, [])
+                self.assertEqual(self.ops.mock_calls, [])
+                self.assertEqual(getattr(caught.exception, 'details', None),
+                                 {'field': field, 'expected': expected})
+
+    def test_node_spec_reaches_diagnostic(self):
+        self.backend_fixture()
+        runtime = P/'backends/nvidia/runtime'
+        bootstrap = load(runtime/'native_bootstrap.py', 'diagnostic_bootstrap')
+        registry = load(runtime/'process_retention.py', 'diagnostic_retention').REGISTRY
+        directory = Path(tempfile.mkdtemp(prefix='node-diagnostic-', dir=os.environ['NDX12_TEST_ROOT']))
+        root = types.SimpleNamespace(
+            registry=registry, nonce='CPU_ONLY', owners=[], events=[], diagnostic_fds=[],
+            prepared=types.SimpleNamespace(
+                document={'memory': {'channel_region_profile': 'CPU_ONLY'}, 'evidence': str(directory)},
+                modules={'replacement_inputs': sys.modules['replacement_inputs']}),
+            journal=types.SimpleNamespace(last_event=None))
+        # Invalid plans fail earlier in admit(). Exercise the constructor at the retention boundary.
+        nodes = dict(self.backend.nodes, ctl=self.linux.Node('/dev/../PRIVATE_NODE', 195, 255))
+
+        def construct(root):
+            return self.linux.LinuxBackend(self.abi, nodes, self.ops, root.owners, root.events.append)
+
+        registry.reserve(root)
+        fsync = os.fsync
+        with patch.object(bootstrap.os, 'fsync', side_effect=lambda fd: None if fd == 2 else fsync(fd)):
+            registry.attempt(construct, reporters=(lambda _: bootstrap.report(root),))
+        self.assertIs(type(registry.primary), self.arena.Rejected)
+        self.assertIsNone(registry.secondary)
+        self.assertEqual(registry.phase, 'HELD')
+        self.assertEqual(self.ops.mock_calls, [])
+        self.assertEqual(root.owners, [])
+        raw = (directory/'diagnostic.json').read_bytes()
+        self.assertNotIn(b'PRIVATE_NODE', raw)
+        self.assertEqual(json.loads(raw)['primary'], {
+            'type': 'Rejected', 'message': 'NODE_SPEC',
+            'node_spec': {'field': 'path', 'expected': 'no parent components'}})
+
     def assert_schema_refusal(self, node, data, details):
         before = bytes(data)
         with self.assertRaises(self.arena.Rejected) as caught:

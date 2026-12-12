@@ -183,10 +183,15 @@ class LinuxBackend(A.Backend):
         # Pure configuration, including recorder: caller owns persistence/custody.
         reject(type(nodes) is dict and set(nodes) == {'ctl', 'dev', 'uvm'}, 'NODE_SET')
         for node in nodes.values():
-            reject(type(node) is Node and type(node.path) is str and node.path.startswith('/dev/')
-                   and '..' not in Path(node.path).parts and '\x00' not in node.path
-                   and type(node.major) is int and type(node.minor) is int
-                   and node.major >= 0 and node.minor >= 0, 'NODE_SPEC')
+            reject(type(node) is Node, 'NODE_SPEC', field='node', expected='Node')
+            reject(type(node.path) is str, 'NODE_SPEC', field='path', expected='str')
+            reject(node.path.startswith('/dev/'), 'NODE_SPEC', field='path', expected='/dev/ prefix')
+            reject('..' not in Path(node.path).parts, 'NODE_SPEC', field='path', expected='no parent components')
+            reject('\x00' not in node.path, 'NODE_SPEC', field='path', expected='no NUL')
+            reject(type(node.major) is int, 'NODE_SPEC', field='major', expected='int')
+            reject(type(node.minor) is int, 'NODE_SPEC', field='minor', expected='int')
+            reject(node.major >= 0, 'NODE_SPEC', field='major', expected='nonnegative')
+            reject(node.minor >= 0, 'NODE_SPEC', field='minor', expected='nonnegative')
         reject(mapping_node in ('dev', 'ctl'), 'MAPPING_NODE')
         reject(type(owners) is list and not owners and callable(record), 'BACKEND_BINDING')
         self.abi, self.nodes, self.ops = abi, dict(nodes), ops

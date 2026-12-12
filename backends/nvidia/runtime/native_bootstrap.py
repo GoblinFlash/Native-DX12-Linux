@@ -419,9 +419,9 @@ def report(root):
     cause, seen = r.primary, set()
     while cause is not None and id(cause) not in seen:
         seen.add(id(cause))
-        if (cause.args == ('IOCTL_SCHEMA',) and
+        if (cause.args in (('IOCTL_SCHEMA',), ('NODE_SPEC',)) and
                 isinstance(cause, root.prepared.modules['replacement_inputs'].arena.Rejected)):
-            value['primary']['ioctl_schema'] = dict(getattr(cause, 'details', {}))
+            value['primary'][cause.args[0].lower()] = dict(getattr(cause, 'details', {}))
             break
         cause = cause.__cause__
     root.diagnostic = encoded(value)
