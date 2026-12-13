@@ -39,9 +39,18 @@ python3 -I -B container/run.py image-build --engine podman
 # Docker is also accepted with --engine docker.
 ```
 
-After image-build, obtain the local immutable image ID with
-<code>podman image inspect --format '&#123;&#123;.Id&#125;&#125;' native-dx12-toolchain:experimental</code>
-(or the equivalent docker command). The launcher accepts `sha256:IMAGE_ID` for
+After image-build, obtain the local immutable image ID with Podman or the
+equivalent Docker command.
+
+<!-- {% raw %} -->
+
+```sh
+podman image inspect --format '{{.Id}}' native-dx12-toolchain:experimental
+```
+
+<!-- {% endraw %} -->
+
+The launcher accepts `sha256:IMAGE_ID` for
 a local image, or `repository@sha256:digest` for a separately obtained image,
 with --pull=never. No push/publication is required to use a local image. There
 is currently no published project image. Do not substitute the Ubuntu base
