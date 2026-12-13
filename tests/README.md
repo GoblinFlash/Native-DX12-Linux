@@ -25,6 +25,10 @@ by default. The tests must be able to write and execute scripts there. If that
 filesystem uses `noexec`, set `NDX12_TEST_ROOT` to an existing writable directory
 outside the source tree on a filesystem that allows execution.
 
+The fetch receipt tests check the output directory and all its parents.
+Each must be owned by you or `root`. Any directory writable by the group
+or others must also have the sticky bit set.
+
 ### Individual tests
 
 To run only the build and runtime guard tests, set up a writable output

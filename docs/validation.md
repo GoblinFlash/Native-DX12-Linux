@@ -27,6 +27,9 @@ workflow. You can run it without a prior build or a GPU.
   `NDX12_TEST_ROOT` to an existing writable directory outside the source tree.
   In either case, the filesystem must allow tests to execute temporary scripts
   there. A `noexec` mount will cause the dependency tests to fail.
+- The fetch receipt tests check the output directory and all its parents.
+  Each must be owned by you or `root`. Any directory writable by the group
+  or others must also have the sticky bit set.
 - The runner stops at the first failure. [Relocation tests](#relocation-tests)
   run separately because they need files from a completed build.
 
