@@ -2,8 +2,6 @@
 
 Instructions for AI coding agents and contributors preparing changes to this repository.
 
-**Project owner and final decision-maker:** Andrew Kapica — GoblinFlash.
-
 ## Project scope
 
 Native DX12 Linux is an **experimental native Linux Direct3D 12 subset**. It does not use Vulkan/VKD3D as a D3D12 runtime translation layer. Initial work focuses on NVIDIA RTX, followed by AMD Radeon and Intel; early Intel Iris Xe work remains part of the project.
@@ -118,7 +116,7 @@ For CPU build and test commands, see [Build and CPU validation](docs/validation.
 - Every code file intended for public release must receive a **completed CodeRabbit review of its final bytes**. Maintainers coordinate that review; skipped, pending or partial checks are not PASS. Other reviewers and CI are useful but do not replace this requirement.
 - The maintainer checks provenance, third-party licensing, privacy, tests and performance claims before accepting a PR.
 - GPL-3.0-or-later applies to approved project-owned material; third-party licenses remain intact. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
-- **Only Andrew Kapica — GoblinFlash authorizes acceptance, merging and release.** A passing test, review approval or AI recommendation does not grant that authority.
+- **Only the project maintainer (GoblinFlash) can authorize acceptance, merging and release.** A passing test, review approval or AI recommendation does not grant that authority.
 
 ## Writing rules
 
@@ -129,4 +127,4 @@ Write public READMEs, documentation, commit messages, pull requests, changelogs 
 - Summarize the purpose, scope, verification and limitations in the PR description. Avoid repeating commit messages. In changelogs, describe what changes for users.
 - Use code comments to explain why an implementation is necessary, especially non-obvious hardware requirements and side effects. Omit line-by-line paraphrases and the history of the agent's work.
 - In public test reports, state what ran, the outcome (including failures and partial results) and its limits. Include the commands and conditions needed to assess and reproduce the result, with private details redacted. For hardware claims, name the tested device and driver and link to the evidence. Keep raw logs and private details in internal reports.
-- Keep session IDs, internal plan IDs, private paths, agent orchestration details and records of approvals for individual agent operations out of public material. A maintainer may record the owner's explicit decision on benchmark acceptance in a reviewed change. Preserve required attribution, license notices and AI-assistance disclosures.
+- Keep session IDs, internal plan IDs, private paths, agent orchestration details and records of approvals for individual agent operations out of public material. The project maintainer may record their explicit decision on benchmark acceptance in a reviewed change. Preserve required attribution, license notices and AI-assistance disclosures.
