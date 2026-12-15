@@ -4,7 +4,7 @@ Instructions for contributors and AI coding agents.
 
 ## 1. Project scope
 
-Native DX12 Linux is an experimental native Linux Direct3D 12 implementation without Vulkan/VKD3D runtime translation.
+Native DX12 Linux is an experimental native Linux implementation of a Direct3D 12 subset without Vulkan/VKD3D runtime translation.
 
 A SPIR-V conversion step does not imply the use of a Vulkan runtime. Do not claim full D3D12 compatibility, game support or performance improvements without supporting evidence.
 
@@ -35,7 +35,7 @@ See [Build and CPU validation](docs/validation.md) and [Tests](tests/README.md) 
 
 - AI-assisted development is welcome. Disclose its use in the pull request description.
 - Contributors remain responsible for understanding and validating their submissions.
-- Agents must obtain explicit human authorization before staging, committing, pushing, creating pull requests or changing branches.
+- Agents must obtain explicit human authorization for each operation and target before staging, committing, pushing, creating or merging pull requests, creating releases or changing branches.
 - Do not run unauthorized hardware tests, install system packages or incur costs.
 - Do not add AI attribution trailers such as `Assisted-by:`, `Co-authored-by:` or `Co-developed-by:` to commits.
 - Preserve legitimate human attribution, copyright notices and third-party licenses.
