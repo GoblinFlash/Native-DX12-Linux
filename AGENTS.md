@@ -2,8 +2,6 @@
 
 Instructions for AI coding agents and contributors preparing changes to this repository.
 
-**Project owner and final decision-maker:** Andrew Kapica — GoblinFlash.
-
 ## Project scope
 
 Native DX12 Linux is an **experimental native Linux Direct3D 12 subset**. It does not use Vulkan/VKD3D as a D3D12 runtime translation layer. Initial work focuses on NVIDIA RTX, followed by AMD Radeon and Intel; early Intel Iris Xe work remains part of the project.
