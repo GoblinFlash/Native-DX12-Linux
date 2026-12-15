@@ -116,7 +116,7 @@ For CPU build and test commands, see [Build and CPU validation](docs/validation.
 - Every code file intended for public release must receive a **completed CodeRabbit review of its final bytes**. Maintainers coordinate that review; skipped, pending or partial checks are not PASS. Other reviewers and CI are useful but do not replace this requirement.
 - The maintainer checks provenance, third-party licensing, privacy, tests and performance claims before accepting a PR.
 - GPL-3.0-or-later applies to approved project-owned material; third-party licenses remain intact. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
-- **Only Andrew Kapica — GoblinFlash authorizes acceptance, merging and release.** A passing test, review approval or AI recommendation does not grant that authority.
+- **Only the project maintainer (GoblinFlash) can authorize acceptance, merging and release.** A passing test, review approval or AI recommendation does not grant that authority.
 
 ## Writing rules
 
