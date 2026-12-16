@@ -306,9 +306,9 @@
       "sha256": "82911035cf4d37ee54f3014693f29f65129508ccdad4c2b66a33bdfc9e00f228"
     },
     {
-      "bytes": 11641,
+      "bytes": 12044,
       "path": "backends/nvidia/runtime/channel_images.py",
-      "sha256": "279e1b018513d8ac124cc90b3b15da374a43bc40ee199882aa0f5eeaf57fa36d"
+      "sha256": "87f1cb9c02a1ac0c6db34c0c435847c5979532cdfeeeb22df9b945a4b6135e2f"
     },
     {
       "bytes": 14210,
@@ -316,9 +316,9 @@
       "sha256": "09d8c1e1f9c84267307f4f019f53aaae5b30c8594eb2f1b4480a8cd16b3e27e5"
     },
     {
-      "bytes": 8094,
+      "bytes": 8273,
       "path": "backends/nvidia/runtime/channel_resources.py",
-      "sha256": "e476dc535e0eb47e9a8fecf8c3ba3800a8dd9db932767f80f064deae0b5a8078"
+      "sha256": "9c4cd32186a0f2c36f8bd1a36beab89bbb5d7af89bdfdf0d7505252edfe5afbf"
     },
     {
       "bytes": 4163,
@@ -351,14 +351,14 @@
       "sha256": "40b4822cb7143bb7435dc2002c1ba8b6c485d5e24cb628ce2e0f3e66a8fbae9c"
     },
     {
-      "bytes": 5257,
+      "bytes": 5331,
       "path": "backends/nvidia/runtime/mapping_flags.py",
-      "sha256": "4e2191a820dffffda8e5ec324e02e457a784826e8a0dbed856aeeaaa2f00d7a0"
+      "sha256": "994ca669076ea68eac9e85bde267ae77ecc6dfc1953f23a9cfd81c1827d11ed7"
     },
     {
-      "bytes": 19192,
+      "bytes": 19422,
       "path": "backends/nvidia/runtime/mapping_protocol.py",
-      "sha256": "66456afa75af357feedcffac471f334d815a954126a9d15e964439d7e53bc036"
+      "sha256": "1dc26d9c9e90fc0b311e2a2731cd02b5421ebb8cf73be835dadeb3455faafcf0"
     },
     {
       "bytes": 15821,
@@ -813,7 +813,7 @@
     {
       "bytes": 91051,
       "path": "tools/runtime/templates.json",
-      "sha256": "895e5c2be57da1582bd28780a3bc52ca7471c1204037ce607c9f5d77e5484eac"
+      "sha256": "dba83610d88d7dea03066780050b01e6d74d01a9b3304d36f811b602b9a0ad67"
     },
     {
       "bytes": 4656,

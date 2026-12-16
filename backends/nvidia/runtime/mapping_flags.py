@@ -1,8 +1,10 @@
-"""Pure M1 flag profile, not connected to the native backend.
+"""Encode Resource Manager map and unmap flags and validate map replies.
 
-Header constants describe encodings. The admitted pairs are experimental
-PROFILE choices from MAP-PROFILE-RESOLUTION.md, not GPU-qualified behavior.
-No driver implementation is copied or adapted here.
+The mapping protocol uses these flags for system memory and USERMODE.
+The pinned headers define the bit fields. The allowed combinations of
+mapping and caching modes are experimental and have no GPU qualification.
+
+No driver implementation was copied or adapted.
 """
 import hashlib
 import json
@@ -70,7 +72,7 @@ class Flags:
         return self.constants[PREFIX + field + '_SHIFT']
 
     def mask(self, field):
-        """Unshifted width mask, as consumed by frozen Arena.field_value/set."""
+        """Return the mask to apply after shifting the field down to bit zero."""
         return self.constants[PREFIX + field + '_MASK']
 
     def shiftmask(self, field):
