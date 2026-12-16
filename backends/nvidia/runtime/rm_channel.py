@@ -1,11 +1,12 @@
-"""Channel prerequisite: owning RM identity tree, not a runnable channel yet.
+"""Acquire and verify NVIDIA Resource Manager (RM) identities for a channel.
 
-Original implementation from REQUIREMENTS_CHANNEL C0/C3.3, BACKEND B3 and
-the pinned ABI. Uses our Images and the reviewed team's Owner by import.
-One ledger contains backend FD owners and RM objects. No VA allocation,
-schedule, upload, publication or GPU entry point is provided in this increment.
-Client free uses root=client, parent=0, object=client as an explicit PROFILE
-choice; CPU checks establish emitted bytes, not acceptance by RM.
+IdentityTree initializes UVM and acquires the RM client, device and subdevice.
+Address allocation, scheduling, uploads and publication belong to other layers.
+The tree alone cannot submit GPU work.
+
+To free the client, this profile sets both the root and object handles to the
+client handle and the parent to zero. CPU checks verify the request bytes.
+Only a driver call can establish whether RM accepts that request.
 """
 from dataclasses import replace
 from channel_images import Handles, Images
@@ -13,12 +14,13 @@ from replacement_inputs import arena as A
 
 
 class IdentityTree:
-    """One attempt; errors latch, cleanup is explicit and never retried.
+    """Own the backend exclusively for one acquisition attempt.
 
-The supplied backend is exclusively owned by this tree. Callers must not use
-it concurrently or bypass this lifecycle. The future arena must use precisely
-this same owners list; this increment does not expose a completed channel.
-"""
+    The backend, tree and arena share one owners list so teardown can release
+    resources in reverse acquisition order. Callers must use the backend
+    through this lifecycle and must not access it concurrently. A failed
+    acquisition stays failed. Cleanup is explicit and is never retried.
+    """
     def __init__(self, backend, handles, card, uuid):
         A.require(backend.phase == 'NEW' and not backend.owners, 'TREE_BACKEND_FRESH')
         A.require(type(handles) is Handles and handles.client == 0, 'TREE_HANDLE_PLAN')

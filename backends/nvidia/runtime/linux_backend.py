@@ -1,16 +1,17 @@
-"""Own Linux syscall transport derived from REQUIREMENTS_BACKEND and pinned ABI.
+"""Linux device access and memory mapping through the pinned NVIDIA ABI.
 
-Codex author, owner solo reassignment 2026-10-30. No vendor implementation or
-old allocation helper used as a template. Not a clean-room claim.
+Importing this module or constructing LinuxBackend opens no devices. LinuxOps
+issues system calls. CPU tests inject a model and cannot establish GPU behavior.
+The channel layer binds RM identities. The caller supplies the shared list of
+resource owners and must confirm safe completion before starting cleanup.
 
-No device is opened on import/construction. LinuxOps is real syscall code; CPU
-tests inject a separate model. This is not a GPU launcher or hardware approval.
-The caller supplies a shared Owner list and explicitly enters cleanup only with
-known safe completion. Channel/RM identity binding remains the channel layer.
-Single-thread/private-address-space profile: no other thread/library may mutate
-the selected VA ranges or descriptor table during the protocol. A maps snapshot
-detects existing drift; it does not eliminate a concurrent MAP_FIXED TOCTOU.
-Unknown u0/u1/u2/u3/u4 remain baseline assumptions, never automatic fallbacks.
+The caller must keep the descriptor table and selected address ranges private
+to this single-threaded protocol. A /proc/self/maps snapshot can detect a
+change that already happened, but cannot prevent a race with MAP_FIXED.
+Unverified driver behavior remains an assumption. No fallback is attempted.
+
+No vendor implementation or earlier allocation helper served as a template.
+This is not a clean-room claim.
 """
 import ctypes
 from dataclasses import dataclass
@@ -392,10 +393,9 @@ class LinuxBackend(A.Backend):
         state = self.ranges.get(base)
         reject(state is not None and state['length'] == length and state['state'] == 'RM_MAPPED', 'MATERIALIZE_ORDER')
         fd = self._fd(self.mapping_node)
-        # SUPPORT-F1: validate before destructive MAP_FIXED, not just afterwards.
-        # The selected baseline expects RM to leave our PROT_NONE reservation for
-        # materialization. A driver that already materialized it needs a distinct
-        # reviewed handshake; do not accept an anonymous or device-looking impostor.
+        # MAP_FIXED would overwrite an unexpected mapping before a post-check
+        # could detect it. This path requires RM to leave the anonymous
+        # PROT_NONE reservation in place until the mmap below.
         try:
             rows = self._snapshot(base, length)
             A.require(len(rows) == 1 and rows[0].start <= base and rows[0].end >= base + length
@@ -425,8 +425,8 @@ class LinuxBackend(A.Backend):
         reject(self.phase == 'CLEANUP', 'BACKEND_PHASE:' + self.phase)
         state = self.ranges.get(base)
         reject(state is not None and state['length'] == length, 'RELEASE_RANGE')
-        # M1 consumes its own reservations. Unmapped channel reservations still
-        # use this path; a mapping ID must never enter the legacy RM release path.
+        # Mappings tracks reservations with a mapping ID through teardown.
+        # Keep them out of this release path to avoid a second unmap.
         reject('mapping_id' not in state, 'M1_LEGACY_MAPPING_DISABLED')
         if state['state'] == 'RELEASED_BY_RM':
             # Do not inspect/reclaim a new mapping now occupying this address.
