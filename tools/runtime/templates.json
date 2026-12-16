@@ -568,8 +568,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/channel_images.py",
-      "template_bytes": 11641,
-      "template_sha256": "279e1b018513d8ac124cc90b3b15da374a43bc40ee199882aa0f5eeaf57fa36d",
+      "template_bytes": 12044,
+      "template_sha256": "87f1cb9c02a1ac0c6db34c0c435847c5979532cdfeeeb22df9b945a4b6135e2f",
       "text": true
     },
     {
@@ -590,8 +590,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/channel_resources.py",
-      "template_bytes": 8094,
-      "template_sha256": "e476dc535e0eb47e9a8fecf8c3ba3800a8dd9db932767f80f064deae0b5a8078",
+      "template_bytes": 8273,
+      "template_sha256": "9c4cd32186a0f2c36f8bd1a36beab89bbb5d7af89bdfdf0d7505252edfe5afbf",
       "text": true
     },
     {
@@ -667,8 +667,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/mapping_flags.py",
-      "template_bytes": 5257,
-      "template_sha256": "4e2191a820dffffda8e5ec324e02e457a784826e8a0dbed856aeeaaa2f00d7a0",
+      "template_bytes": 5331,
+      "template_sha256": "994ca669076ea68eac9e85bde267ae77ecc6dfc1953f23a9cfd81c1827d11ed7",
       "text": true
     },
     {
@@ -678,8 +678,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/mapping_protocol.py",
-      "template_bytes": 19192,
-      "template_sha256": "66456afa75af357feedcffac471f334d815a954126a9d15e964439d7e53bc036",
+      "template_bytes": 19422,
+      "template_sha256": "1dc26d9c9e90fc0b311e2a2731cd02b5421ebb8cf73be835dadeb3455faafcf0",
       "text": true
     },
     {

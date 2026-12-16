@@ -1,9 +1,12 @@
-"""Own composition of IdentityTree and the reviewed team's arena allocator.
+"""Allocate and map the arena that ChannelObjects uses to prepare a channel.
 
-Sources: REQUIREMENTS_A/BACKEND/CHANNEL and the imported replacement modules.
-No old allocation helper or vendor implementation is used. This component has
-no uploader, TSG, channel, scheduling or publication path. Native acceptance of
-the mapping profile remains unqualified; tests use injected syscall primitives.
+ArenaSession acquires the RM identity tree, allocates memory and maps it
+for CPU and GPU access. The tree and arena share a resource list so cleanup
+can follow the acquisition order in reverse. Other layers handle uploads,
+channel group and channel creation, scheduling and publication.
+
+Tests with injected system calls cannot establish driver acceptance of the
+mapping profile. No legacy allocation helper or vendor implementation is used.
 """
 from dataclasses import dataclass
 from replacement_inputs import arena as A
@@ -44,13 +47,16 @@ class ArenaBinding:
 
 
 class ArenaSession:
-    """Exclusive one-attempt owner of a fresh IdentityTree and its backend.
+    """Own a fresh identity tree and its backend for one attempt.
 
-No caller may use the tree/backend/allocator separately during this session.
-The same-process claim detects accidental double wrappers, not hostile code.
-Safe teardown must come from the enclosing process protocol; no destructor or
-context manager silently releases resources. Unknown effects retain parents.
-"""
+    The caller must not use the tree, backend or allocator independently.
+    The ownership check catches accidental reuse in this process but
+    cannot protect against hostile code.
+
+    The enclosing process must confirm that teardown is safe and request it
+    explicitly. No destructor or context manager releases resources. If an
+    operation's effects are unknown, its parent resources stay live.
+    """
     def __init__(self, tree, config):
         A.require(type(tree) is IdentityTree and tree.phase == 'NEW', 'RESOURCE_TREE_FRESH')
         A.require(type(config) is ArenaConfig, 'RESOURCE_CONFIG_TYPE')
@@ -74,7 +80,8 @@ context manager silently releases resources. Unknown effects retain parents.
         arena, cfg, tree = self._arena, self.config, self._tree
         size = arena.observed['arena_size']
         A.require(cfg.base + size <= 1 << 40, 'RESOURCE_RETURNED_SPAN')
-        # Keep the containment check that used to be inside Arena.place().
+        # The full allocation must fit in the GPU address space, even if RM
+        # returned more memory than requested.
         A.contains(cfg.base, size, arena.observed['va_base'], arena.observed['va_size'])
         owner = tree.owners[-1]
         A.require(owner.label == 'memory' and owner.state == A.CERTAIN
@@ -95,9 +102,10 @@ context manager silently releases resources. Unknown effects retain parents.
             self._owned()
             tree, cfg = self._tree, self.config
             handles, instances = tree.acquire()
-            # IdentityTree has completed primary initialize and MM initialize.
-            # Arena.build() would initialize UVM a second time, so use only the
-            # remaining UVM/allocation steps; M1 explicitly replaces place/map_cpu.
+            # IdentityTree already initialized UVM. Arena.build() would
+            # attempt a second initialization, which the backend rejects.
+            # Run the remaining steps explicitly and use the shared
+            # mapping protocol for CPU mappings.
             A.require(tree.identity() == (handles, instances), 'RESOURCE_IDENTITY')
             request = A.ArenaRequest(
                 h_client=handles.client, h_device=handles.device, h_subdevice=handles.subdevice,
@@ -106,8 +114,8 @@ context manager silently releases resources. Unknown effects retain parents.
                 h_vas=handles.vas, h_memory=handles.memory,
                 budget=cfg.budget, layout_bytes=cfg.layout_bytes)
             arena = A.Arena(request, tree.backend, tree.abi)
-            # Replace the allocator's default empty ledger before its first
-            # effect. Do not concatenate lists after acquisition.
+            # Share the list before the first acquisition so a failure
+            # cannot leave the tree unaware of resources to release.
             arena.owners = tree.owners
             self._arena = arena
             self._owned()
@@ -122,8 +130,7 @@ context manager silently releases resources. Unknown effects retain parents.
                 self._owned()
                 operation()
             size = arena.observed['arena_size']
-            # A larger returned allocation is the actual mapped range; the
-            # channel's low-VA profile applies to its end as well as its base.
+            # The entire mapped range must fit below the 40-bit limit.
             A.require(cfg.base + size <= 1 << 40, 'RESOURCE_RETURNED_SPAN')
             self._binding = ArenaBinding(handles.client, handles.device, handles.subdevice,
                                          handles.vas, handles.memory, tree.uuid,
@@ -154,8 +161,8 @@ context manager silently releases resources. Unknown effects retain parents.
         self.phase = 'CLOSING'
         try:
             self._owned()
-            # One traversal covers UVM, M1 VMA/RM/dedicated fd and backing owners.
-            # M1 consumes replaced reservations without a second munmap.
+            # The tree releases mappings and backing memory together.
+            # Unmapping a range here too would release it twice.
             self._tree.teardown(True)
             if self._arena is not None:
                 self._arena.phase = A.TORN

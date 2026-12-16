@@ -1,8 +1,13 @@
-"""Pure channel request images, from reviewed contract C0–C3 and pinned ABI.
+"""Build and validate NVIDIA channel requests and replies using the pinned ABI.
 
-No fd, syscall, MMIO, scheduling execution or publication. Codex original code;
-no old create_channel or vendor implementation used. Parent/identity/ordering
-inputs still have to come from a future owning runtime, not caller assertions.
+IdentityTree builds requests for the RM client, device and subdevice.
+ChannelObjects uses the resulting handles and instance IDs to prepare the
+channel. Callers must supply the correct parent handles, use instance IDs
+obtained from RM for the selected GPU and enforce request ordering.
+These helpers do not open devices, issue system calls, access MMIO,
+execute scheduling requests or publish work.
+
+No legacy create_channel helper or vendor implementation was used.
 """
 from dataclasses import dataclass, fields
 from replacement_inputs import arena as A
@@ -76,7 +81,8 @@ class Images:
         return Allocation(label, bytes(data), struct, aux)
 
     def client(self):
-        # C0 baseline: RM-generated handle. Other client fields zero by profile.
+        # A zero handle asks RM to assign the client handle. This profile
+        # leaves the other client fields at zero.
         return self._alloc('client', 0, 0, 0, 'NV01_ROOT_CLIENT', 'NV0000_ALLOC_PARAMETERS', {})
 
     def device(self, handles, instances, *, multiple_vaspaces=False):
@@ -96,7 +102,9 @@ class Images:
 
     def usermode(self, handles):
         handles.validate()
-        # C-C3 unknown acceptance: NULL params. No fabricated alternative.
+        # This profile passes no USERMODE parameters and provides no
+        # fallback parameter block. CPU checks alone cannot establish
+        # whether a driver accepts this request.
         return self._alloc('usermode', handles.client, handles.subdevice, handles.usermode,
                            'TURING_USERMODE_A', None, {})
 
@@ -120,7 +128,8 @@ class Images:
         A.require(all(type(x) is int for x in (arena_base, arena_length, ring_offset, userd_offset))
                   and arena_base > 0 and arena_length > 0 and arena_base + arena_length <= 1 << 40,
                   'CHANNEL_ARENA')
-        # Baseline C-C4 = eight entries; alternative geometry is a separate profile.
+        # The channel profile fixes the ring at eight entries. Extra arena
+        # space does not increase its capacity.
         entries, userd_length = 8, self.abi.struct('Nvc56fControl').size
         A.require(ring_offset >= 0 and (arena_base + ring_offset) % 8 == 0
                   and ring_offset + entries * 8 <= arena_length, 'CHANNEL_RING')
@@ -193,8 +202,8 @@ class Images:
         return tuple(calls)
 
     def validate_schedule_images(self, handles, calls):
-        # Equality includes complete envelopes/params, not merely command names.
-        # This is a plan check, never evidence that scheduling actually succeeded.
+        # Match the entire request sequence, including parameter bytes.
+        # A matching plan cannot establish that scheduling succeeded.
         A.require(type(calls) is tuple and calls in (self.scheduling(handles),
                   self.scheduling(handles, bind_group=True)), 'CHANNEL_SCHEDULE_PLAN')
 

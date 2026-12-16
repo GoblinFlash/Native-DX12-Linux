@@ -1,9 +1,16 @@
-"""Own M1 mapping lifecycle; CPU candidate, not integrated or GPU qualified.
+"""Manage CPU mappings for the channel arena, data buffers and USERMODE.
 
-Derived from the reviewed M1 application protocol and pinned header ABI.
-No vendor implementation is copied/adapted. The private fd-table/VA exclusion
-precondition is mandatory: snapshots cannot prove absence of concurrent change.
-One mapping per backing object; fresh open per mapping, never dup or fallback.
+The mapping protocol allows one mapping per backing object. It opens a
+fresh descriptor for each mapping without duplication or fallback. Recording
+each acquisition in the identity tree's resource list lets teardown release
+resources in reverse order.
+
+The caller must prevent concurrent changes to the descriptor table and
+address ranges. A snapshot can detect an earlier change but cannot prevent
+a race. CPU tests alone cannot establish GPU behavior.
+
+The implementation follows the reviewed mapping protocol and pinned ABI
+headers. No vendor implementation was copied or adapted.
 """
 from dataclasses import dataclass, field
 import mmap
@@ -257,8 +264,8 @@ class Mappings:
             self.backend._emit({'operation': 'm1:reservation_consumed', 'mapping_id': s.mapping_id})
             del self.backend.ranges[s.base]
         else:
-            # A certified pre-map refusal may leave the original reservation.
-            # Do not route M1 ownership through the disabled legacy release path.
+            # A refusal before mapping can leave the original reservation.
+            # Verify the range still matches before unmapping it here.
             A.require(self._range(rec)['state'] == 'RESERVED', 'M1_RELEASE_STATE')
             rows = self.backend._snapshot(s.base, s.length)
             A.require(len(rows) == 1 and rows[0].start <= s.base and rows[0].end >= s.base + s.length
@@ -272,9 +279,9 @@ class Mappings:
     def _map_rm(self, rec):
         s, h = rec.spec, self.handles
         fd = self._fd(rec)
-        # M1 PROFILE/UNKNOWN: NVOS33/34 hDevice uses device for both profiles.
-        # This is separate from USERMODE's allocation parent (subdevice).
-        # Header "device or sub-device" does not qualify this live RM choice.
+        # Map and unmap both use the device handle, even though USERMODE
+        # belongs to the subdevice. The header names both handles
+        # but cannot establish which one the driver accepts here.
         params = dict(hClient=h.client, hDevice=h.device, hMemory=rec.backing.memory,
                       offset=0, length=s.length, pLinearAddress=s.base, flags=self.flags.request('map'))
         def effect(owner):
