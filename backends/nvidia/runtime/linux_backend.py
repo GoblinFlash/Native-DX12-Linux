@@ -425,7 +425,7 @@ class LinuxBackend(A.Backend):
         reject(self.phase == 'CLEANUP', 'BACKEND_PHASE:' + self.phase)
         state = self.ranges.get(base)
         reject(state is not None and state['length'] == length, 'RELEASE_RANGE')
-        # Mappings tracks reservations with a mapping ID through teardown.
+        # The Mappings layer tracks reservations with a mapping ID through teardown.
         # Keep them out of this release path to avoid a second unmap.
         reject('mapping_id' not in state, 'M1_LEGACY_MAPPING_DISABLED')
         if state['state'] == 'RELEASED_BY_RM':

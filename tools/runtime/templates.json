@@ -656,8 +656,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/linux_backend.py",
-      "template_bytes": 28338,
-      "template_sha256": "3942c4bd312e00a3f077f4c5430cbee590cae8347cbbb685bbcf5a9eb50d2055",
+      "template_bytes": 28348,
+      "template_sha256": "40b4822cb7143bb7435dc2002c1ba8b6c485d5e24cb628ce2e0f3e66a8fbae9c",
       "text": true
     },
     {

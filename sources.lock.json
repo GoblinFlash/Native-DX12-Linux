@@ -346,9 +346,9 @@
       "sha256": "0ca8953006f7d8914a267a82ac1d63594e543b3690e836fa8bacf78bfc993522"
     },
     {
-      "bytes": 28338,
+      "bytes": 28348,
       "path": "backends/nvidia/runtime/linux_backend.py",
-      "sha256": "3942c4bd312e00a3f077f4c5430cbee590cae8347cbbb685bbcf5a9eb50d2055"
+      "sha256": "40b4822cb7143bb7435dc2002c1ba8b6c485d5e24cb628ce2e0f3e66a8fbae9c"
     },
     {
       "bytes": 5257,
@@ -813,7 +813,7 @@
     {
       "bytes": 91051,
       "path": "tools/runtime/templates.json",
-      "sha256": "dee3b77c3f8e999ce1e2358b9716760da049b6ffceaea42562b4a3e72936eb48"
+      "sha256": "895e5c2be57da1582bd28780a3bc52ca7471c1204037ce607c9f5d77e5484eac"
     },
     {
       "bytes": 4656,
