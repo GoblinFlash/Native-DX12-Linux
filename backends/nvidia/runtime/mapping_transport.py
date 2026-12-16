@@ -1,9 +1,10 @@
-"""Original mapping-bound word operations; no native publication entry.
+"""Order word reads and writes against the mappings bound to the schedule.
 
-NativeTransport permits initial reads only. Native arming awaits the separate
-packet/controller/process contract. ModelTransport's explicit test seam covers
-the same ordered operations with a synthetic flight owner and injected words.
-Neither variant opens, releases or owns RM resources; all references stay live.
+NativeTransport supports the initial GET and PUT reads. For publication,
+PacketPublicationNative arms a private subclass in native_packet_publication.
+ModelTransport exercises the sequence with injected words and a synthetic
+flight owner. Both transports retain references to the RM resources without
+opening, owning or releasing them.
 """
 from copy import deepcopy
 import threading
@@ -258,7 +259,7 @@ class _Transport:
 
 
 class NativeTransport(_Transport):
-    """Initial live-bound reads; no native arming API in this increment."""
+    """Read the initial queue positions without exposing an arming method."""
     def __init__(self, schedule, words, *, record=None, packet_check=None):
         A.require(type(words) is N.NativeWords and words.phase == 'READY', 'TRANSPORT_NATIVE_TYPE')
         super().__init__(schedule, words, record=record, packet_check=packet_check)
