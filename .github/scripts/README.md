@@ -93,7 +93,11 @@ Missing, malformed or hand-modified markers stop intake instead of overwriting d
 Concurrent unmerged intake PRs may touch the same indexes and require manual Git conflict
 resolution before owner-approved merge. An index link is never acceptance of an experiment.
 
-Each model page links to its benchmark versions. Each version page embeds the charts for each run in order. Titles use the GPU model and version. A complete v0.1.4 or v0.1.5 run has 6 Compute, 9 D4, 6 K and 6 K WaveForm bars. The rendering uses the panel layout of the published v0.1.5 benchmark. Bars show the median, whiskers span the minimum and maximum and tooltips give the sample count. Times below one millisecond use ns. Larger values use ms rounded to two decimal places. Exports without qualified clocks keep independent scales.
+Each model page links to its benchmark versions. Each version page embeds the charts for each run in order. Titles use the GPU model and version. A complete v0.1.4 or v0.1.5 run has 6 Compute, 9 D4, 6 K and 6 K WaveForm bars. The rendering uses the panel layout of the published v0.1.5 benchmark. Bars show the median, whiskers span the minimum and maximum and tooltips give the sample count. Times below one millisecond use ns. Larger values use ms rounded to two decimal places.
+
+Each case has one panel with a zero baseline and a common time scale. Native DX12 variants appear side by side with the Vulkan reference on the right when the run includes one. A scheduled variant without a verified time keeps its slot marked `not measured`. Cases without a Vulkan reference show only Native bars.
+
+The renderer accepts timings normalized to nanoseconds. It keeps the reported host/GPU clock status visible. When the clock check fails, the reported rate interval excludes 1, or the run has missing results, a warning on charts with Vulkan bars rules out speedup conclusions. The shared scale does not establish clock qualification.
 
 Each run retains its typed record, memory-backing evidence, process CSV, measurement CSV and summary CSV alongside the charts. Intake builds graphics from validated data. Measured series from different runs are never combined. Issues requiring clarification stay in Issues.
 
@@ -119,7 +123,7 @@ If an existing orphan no longer matches the current proposal/source or permissio
 
 The four `v0.1.4/README.md` indexes for Issues #2/#3/#4/#5 link existing per-GPU records and the centralized `v0.1.4-submitted-data.md` tables/charts. They do not move, duplicate or overwrite historical records. Issue #4's clarification is received with maintainer acceptance pending; #3 discloses ONNX contention; #5 has four NOT_QUALIFIED clock checks. Check current main before any backfill. Existing records cause the writer to skip those Issues, even if manually dispatched.
 
-[Issue #11](https://github.com/GoblinFlash/Native-DX12-Linux/issues/11) originally carried the RTX 3060 archive from Issue #10. The reporter replaced it with an RTX 3090 v0.1.5 export (SHA-256 `39b40115bb69bd3587011584d643aaf047024c87993462ef055380ec4d622131`). Its 189 exported measurements are in the [RTX 3090 release folder](../../Benchmark%20Results/NVIDIA/RTX_3090/v0.1.5/). All four host/GPU clock checks are NOT_QUALIFIED. Keep Native and Vulkan on independent scales.
+[Issue #11](https://github.com/GoblinFlash/Native-DX12-Linux/issues/11) originally carried the RTX 3060 archive from Issue #10. The reporter replaced it with an RTX 3090 v0.1.5 export (SHA-256 `39b40115bb69bd3587011584d643aaf047024c87993462ef055380ec4d622131`). Its 189 exported measurements are in the [RTX 3090 release folder](../../Benchmark%20Results/NVIDIA/RTX_3090/v0.1.5/). All four host/GPU clock checks are NOT_QUALIFIED. The charts show Native and Vulkan together and retain the warning against inferring a speedup.
 
 For a new draft, the maintainer reviews GPU/release/catalog consistency, pinned/observed source revisions, numeric tables and source caveats, privacy, archive provenance, timing/clock evidence, completion/correctness scope, contention and negative results. Resolve stale or unknown source observations before acceptance. Only after explicit owner approval may a maintainer accept/merge a submission. Intake grants no merge, release, label or Issue-close authority.
 

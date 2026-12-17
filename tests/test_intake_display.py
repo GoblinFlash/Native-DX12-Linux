@@ -73,7 +73,7 @@ class DisplayTests(unittest.TestCase):
                 self.assertNotIn('owner acceptance', managed)
                 self.assertNotIn('**UNVERIFIED**', managed)
         svg = api.blobs[entries[folder + '/chart.svg']['sha']]
-        self.assertIn('independent scale', svg)
+        self.assertIn('Do not infer a speedup', svg)
         self.assertEqual(api.blobs[entries[folder + '/record.json']['sha']], core.json_bytes(proposal).decode())
         self.assertIn('UNVERIFIED_SUBMISSION', proposal['warnings'])
         self.assertIn('NO_INDEPENDENT_GPU_RERUN', proposal['warnings'])

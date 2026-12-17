@@ -110,7 +110,7 @@ class MemoryBackingTests(unittest.TestCase):
             if proposal['claimed_gpu'] == 'NVIDIA/RTX_3090':
                 self.assertTrue(all(s['reported_clock_qualification'] == 'NOT_QUALIFIED'
                                     for s in proposal['run']['steps']))
-                self.assertIn('independent scale', (folder / 'chart.svg').read_text())
+                self.assertIn('Do not infer a speedup', (folder / 'chart.svg').read_text())
 
     def test_unknown_generated_page_can_coexist_with_curated_sysmem_pages(self):
         """A measured export with unknown backing can coexist with the historical SYSMEM pages."""

@@ -126,15 +126,7 @@ def layout(spec, format_duration, backing):
             y += 24
             c.text(PAD + 16, y, line, 17, bold=True)
         y += 18
-    if spec.get('rows') is None:
-        panel_bottom = panel_rows(c, series, spec['groups'], y + 30, format_duration)
-    else:
-        for row in spec['rows']:
-            y += 52
-            c.text(PAD, y, row['heading'], 22, bold=True)
-            y = panel_rows(c, series, row['groups'], y + 16, format_duration)
-        panel_bottom = y
-    y = panel_bottom
+    y = panel_rows(c, series, spec['groups'], y + 30, format_duration)
     if spec.get('description'):
         for line in wrap(spec['description'], 20, WIDTH - 2 * PAD):
             y += 32
@@ -165,7 +157,9 @@ def value_label(bar, slot):
         # Keep full precision in the tooltip when using a compact annotation.
         ms = label.endswith(' ms')
         value = bar['value'] / 1_000_000 if ms else bar['value']
-        label = f'≈{value:.3g} ' + ('ms' if ms else 'ns')
+        compact = f'≈{value:.3g} ' + ('ms' if ms else 'ns')
+        if len(compact) < len(label):
+            label = compact
     return label, min(15, (slot - 8) / text_width(label, 1))
 
 
@@ -292,6 +286,8 @@ VARIANTS = {
 
 def render_suite(title, label, proposal, step, rows, schedule, format_duration, backing, run_context):
     """Render every scheduled arm once, with the measured range and process count."""
+    if any(row['unit'] != 'NS' for row in rows):
+        raise ValueError('Chart timings must be normalized to nanoseconds')
     lookup = {(r['case'], r['variant'], r['path']): r for r in rows}
     # Cases and arms that a later release adds follow the known ones, under their own names.
     arms = {arm for _, arm, path in schedule if path == 'native'}
@@ -326,16 +322,19 @@ def render_suite(title, label, proposal, step, rows, schedule, format_duration, 
             groups.append(dict(label=heading, bars=bars, detail=detail))
     envelope = step['reported_ns_per_tick_envelope']
     overall = proposal['run']['overall']
-    shared = (overall == 'COMPLETE' and step['reported_clock_qualification'] == 'QUALIFIED'
-              and envelope and envelope[0] <= 1 <= envelope[1] and
-              all(bar['value'] is not None for group in groups for bar in group['bars']))
+    # Clock qualification affects comparisons. All bars already use nanoseconds.
+    qualified = (step['reported_clock_qualification'] == 'QUALIFIED'
+                 and envelope and envelope[0] <= 1 <= envelope[1])
+    complete = overall == 'COMPLETE' and all(
+        bar['value'] is not None for group in groups for bar in group['bars'])
     counts = proposal['run']['counts']
-    reported = backing['native_dx12']['basis'] == 'REPORTED_RUN_SUMMARY'
+    reported = backing['native_dx12']['basis'] in ('REPORTED_RUN_SUMMARY', 'SUBMITTED_REPORT')
     context = [proposal['claimed_gpu'].split('/')[0] + ' driver ' + proposal['driver'],
                'Host/GPU clock check: ' + step['reported_clock_qualification'],
                f'Reported {overall} · {counts["verified"]}/{counts["expected"]} verified',
                ('Native buffers (reported): ' if reported else 'Native buffers (release): ') + backing['native_dx12']['backing']]
-    if any(s['key'][0] == 'vulkan' for s in series):
+    has_vulkan = any(s['key'][0] == 'vulkan' for s in series)
+    if has_vulkan:
         context.append('Vulkan buffers: ' + backing['vulkan']['backing'])
     if 'reported_os' in run_context:
         context.append(run_context['reported_os'])
@@ -356,13 +355,10 @@ def render_suite(title, label, proposal, step, rows, schedule, format_duration, 
                         'Its shader counts each pixel separately to build the same histogram.')
     spec = dict(title=title, subtitle=label, description=description,
                 series=series, groups=groups, context=context)
+    notices = []
     if overall != 'COMPLETE':
-        spec['banner'] = 'Reported run status: ' + overall
-    if not shared:
-        spec['rows'] = []
-        for path, heading in (('native', 'Native DX12'), ('vulkan', 'Vulkan NVIDIA')):
-            panels = [dict(g, bars=[b for b in g['bars'] if b['series'][0] == path]) for g in groups]
-            panels = [panel for panel in panels if panel['bars']]
-            if panels:
-                spec['rows'].append(dict(heading=heading + ' · independent scale', groups=panels))
+        notices.append('Reported run status: ' + overall)
+    if has_vulkan and not (qualified and complete):
+        notices.append('Native and Vulkan share a scale for each case. Do not infer a speedup from these timings.')
+    spec['banner'] = ' '.join(notices)
     return layout(spec, format_duration, backing)
