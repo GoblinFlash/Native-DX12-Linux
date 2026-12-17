@@ -3,7 +3,9 @@ import csv
 import io
 import json
 import importlib.util
+import re
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from test_community_intake import ROOT, bundle, core, issue, raw_files
@@ -83,7 +85,7 @@ class VersionReportTests(unittest.TestCase):
         self.assertIn('Concurrent ONNX workload', ' '.join(t.text or '' for t in ET.parse(ti).findall('.//{*}text')))
 
     def test_chart_driver_label_does_not_infer_driver_type(self):
-        """Both published layouts label numeric driver versions without asserting Open."""
+        """Keep the driver version independent of the reported clock status."""
         for driver in ('615.78.08', '620.70.06'):
             for qualified in (False, True):
                 with self.subTest(driver=driver, qualified=qualified):
@@ -170,15 +172,55 @@ class VersionReportTests(unittest.TestCase):
             self.assertIn('Benchmark Results/NVIDIA/RTX_3060_Ti/v0.1.5/issue-' +
                           str(number) + '/record.json', outputs)
 
-    def test_shared_axis_depends_on_qualification_and_envelope(self):
+    def test_grouped_charts_refuse_unnormalized_ticks(self):
+        proposal = core.prepare(issue(), bundle())
+        rows = core.summaries(proposal)
+        next(row for row in rows if row['path'] == 'native')['unit'] = 'GPU_TICKS'
+        with patch.object(core, 'summaries', return_value=rows):
+            with self.assertRaisesRegex(ValueError, 'normalized to nanoseconds'):
+                core.render(proposal)
+
+    def test_compute_bars_stay_grouped_when_clock_checks_change(self):
         proposal = core.prepare(issue(), bundle())
         step = next(s for s in proposal['run']['steps'] if s['suite'] == 'compute')
-        for status, envelope, shared in [('NOT_QUALIFIED', None, False),
-                                         ('QUALIFIED', [1.01, 1.02], False),
-                                         ('QUALIFIED', [0.98, 1.02], True)]:
-            step.update(reported_clock_qualification=status, reported_ns_per_tick_envelope=envelope)
-            chart = core.render(proposal)[core.record_folder(proposal) + '/chart.svg']
-            self.assertEqual(b'independent scale' not in chart, shared)
+        for row in proposal['measurements']:
+            if row['suite'] == 'compute':
+                row['value'] = 125000 if row['path'] == 'native' else 250000
+
+        for status, envelope, warning in [('NOT_QUALIFIED', None, True),
+                                          ('QUALIFIED', [1.01, 1.02], True),
+                                          ('QUALIFIED', [0.98, 1.02], False)]:
+            with self.subTest(status=status, envelope=envelope):
+                step.update(reported_clock_qualification=status, reported_ns_per_tick_envelope=envelope)
+                chart = ET.fromstring(core.render(proposal)[core.record_folder(proposal) + '/chart.svg'])
+                panels = chart.findall('.//{*}rect[@rx="12"]')
+                self.assertEqual(len(panels), 3)
+                for case, panel in zip(('affine', 'affine515', 'parallel-sort'), panels):
+                    bars = []
+                    for group in chart.findall('.//{*}g'):
+                        title = group.findtext('{*}title', '')
+                        if f', {case}: median ' in title:
+                            path = group.find('{*}path').get('d')
+                            # The rounded column starts at its base. Q gives the top edge.
+                            coords = re.match(r'M([\d.]+),([\d.]+) V[\d.]+ Q[\d.]+,([\d.]+)', path)
+                            self.assertIsNotNone(coords, path)
+                            x, base, top = map(float, coords.groups())
+                            bars.append((title.split(',')[0], x, base, base - top))
+                    self.assertEqual([bar[0] for bar in bars], ['Native DX12', 'Vulkan NVIDIA'])
+                    native, vulkan = bars
+                    left = float(panel.get('x'))
+                    self.assertTrue(left < native[1] < vulkan[1] < left + float(panel.get('width')))
+                    self.assertEqual(native[2], vulkan[2])
+                    self.assertGreater(native[3], 0)
+                    self.assertAlmostEqual(2 * native[3], vulkan[3], delta=0.2)
+                text = ' '.join(chart.itertext())
+                self.assertIn('Host/GPU clock check: ' + status, text)
+                self.assertEqual('Do not infer a speedup' in text, warning)
+                self.assertNotIn('%', text)
+                labels = [t.text for t in chart.findall('.//{*}text[@text-anchor="middle"]')]
+                self.assertIn('125 000 ns', labels)
+                self.assertIn('250 000 ns', labels)
+
 
 if __name__ == '__main__':
     unittest.main()

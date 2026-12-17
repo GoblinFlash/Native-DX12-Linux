@@ -215,16 +215,21 @@ class ShareV3Tests(unittest.TestCase):
         self.assertEqual((proposal['state'], proposal['reason']), ('DATA_READY', 'OK'))
         self.assertEqual(proposal['run']['counts']['verified'], 243)
         self.assertEqual(core.validate_proposal(core.load_json(core.json_bytes(proposal))), proposal)
+        for row in proposal['measurements']:
+            if row['suite'] == 'compute' and row['case'] == 'affine' and row['path'] == 'native':
+                row['value'] = 270976
         chart = core.render(proposal)[core.record_folder(proposal) + '/chart.svg']
         panels = ET.fromstring(chart).findall('.//{*}rect[@rx="12"]')
         self.assertEqual(len(panels), 4)
         self.assertEqual(len({p.get('y') for p in panels}), 1)
         self.assertIn(b'parallel-sort4096-24', chart)
+        labels = ET.fromstring(chart).findall('.//{*}text[@text-anchor="middle"]')
+        self.assertIn('270 976 ns', [t.text for t in labels])
         for name in ('exclusive-scan', 'scan-4x8', '4x8-tiled', '256x128', '2x4x8'):
             self.files = add_case(name, range(1, 8))
         proposal = self.prepared()
         compute = next(step for step in proposal['run']['steps'] if step['suite'] == 'compute')
-        for clock, row_sizes in (('QUALIFIED', [4, 4, 1]), ('NOT_QUALIFIED', [4, 4, 1, 3])):
+        for clock in ('QUALIFIED', 'NOT_QUALIFIED'):
             with self.subTest(clock=clock):
                 compute['reported_clock_qualification'] = clock
                 svg = ET.fromstring(core.render(proposal)[core.record_folder(proposal) + '/chart.svg'])
@@ -233,7 +238,7 @@ class ShareV3Tests(unittest.TestCase):
                                 headings)
                 panels = svg.findall('.//{*}rect[@rx="12"]')
                 rows_by_y = Counter(float(p.get('y')) for p in panels)
-                self.assertEqual([rows_by_y[y] for y in sorted(rows_by_y)], row_sizes)
+                self.assertEqual([rows_by_y[y] for y in sorted(rows_by_y)], [4, 4, 1])
                 self.assertTrue(all(float(p.get('width')) > 134 for p in panels))
                 self.assertLess(max(float(p.get('y')) + float(p.get('height')) for p in panels),
                                 float(svg.get('height')))
@@ -391,6 +396,7 @@ class ShareV3Tests(unittest.TestCase):
         svg = ET.fromstring(outputs[core.record_folder(proposal) + '/sponza-chart.svg'])
         self.assertEqual(len(svg.findall('.//{*}g/{*}title')), 2)
         self.assertIn('1 ms', ''.join(svg.itertext()))
+        self.assertNotIn('Vulkan NVIDIA', ''.join(svg.itertext()))
 
     def test_unverified_scheduled_q8pl_remains_visible_without_times(self):
         archive = json.loads(self.files['run.json'])
@@ -417,6 +423,9 @@ class ShareV3Tests(unittest.TestCase):
         output = report.render(VERSION, [proposal])
         svg = ET.fromstring(output[core.record_folder(proposal) + '/d4-chart.svg'])
         self.assertEqual(len(svg.findall('.//{*}g/{*}title')), 9)
+        self.assertEqual(len(svg.findall('.//{*}rect[@rx="12"]')), 3)
+        self.assertIn('Reported run status: PARTIAL', ' '.join(svg.itertext()))
+        self.assertIn('Do not infer a speedup', ' '.join(svg.itertext()))
         self.assertEqual(sum(t.text == 'not measured' for t in svg.findall('.//{*}text')), 3)
         self.assertIn('Q8PL', ''.join(svg.itertext()))
 
