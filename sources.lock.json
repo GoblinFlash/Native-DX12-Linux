@@ -786,9 +786,9 @@
       "sha256": "3e469ae20f56cedf833e2d12df6897f5a8e9d7e74b42040bb380999e32e53776"
     },
     {
-      "bytes": 26272,
+      "bytes": 26352,
       "path": "tools/abi/nvidia_probe.c",
-      "sha256": "5db2ebbf96a4d29ac9e93d51cef4ba15d46fba1f806c6cb4dee619b0def8150a"
+      "sha256": "0f1761327df6bf4744c885cfb88a7e17d75ad4e2e47a199a02b943591eaacdce"
     },
     {
       "bytes": 2908,
@@ -813,7 +813,7 @@
     {
       "bytes": 91051,
       "path": "tools/runtime/templates.json",
-      "sha256": "f5c361143da685d240cee47910bd1c18c5af52dd503d279f7e2185a5ede699fb"
+      "sha256": "64e2af13f8227de3bcbf0015015040f2705dfa6639fd41dfe3dbe70a570ba4c2"
     },
     {
       "bytes": 4656,
