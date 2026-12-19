@@ -1,8 +1,9 @@
-"""Original P1 CPU image admission; no live resource or completion certificate.
+"""Build and check Ada push buffers on the CPU.
 
-PUSH-PROFILE-BOUNDARY defines the sequence and its hardware UNKNOWNs. Only
-declarations and reviewed team image builders are used, not vendor encoders.
-decode() checks framing only; verify() checks the complete bound P1 sequence.
+decode() checks packet framing. verify() also checks the method sequence and
+every encoded byte against the supplied inputs. Neither establishes resource liveness
+or proves GPU completion. The builders use hardware declarations and project
+code without relying on vendor encoders.
 """
 from dataclasses import dataclass
 import struct
@@ -26,7 +27,8 @@ class Inputs:
     qmd_images: tuple
 
 
-# HW93: observed Ada profile, not a header-defined universal window size.
+# These window sizes come from the observed Ada profile. The headers do not
+# guarantee them for other devices.
 SHADER_WINDOWS = ((0xfe000000, 0x1000000), (0xff000000, 0x1000000))
 
 
@@ -116,7 +118,8 @@ def _packet(table, method, value):
     S.require(type(method) is int and 0 <= method <= 0x3ffc and method % 4 == 0,
               'P1_METHOD')
     S.require(type(value) is int and 0 <= value < 1 << 32, 'P1_WORD')
-    # HW92: compute methods use SC1; C56F host methods retain SC0.
+    # Compute and host methods use different subchannels (1 and 0).
+    # An overlapping method address would make that choice ambiguous.
     compute = ('NVC9C0_SET_OBJECT', 'NVC9C0_WAIT_FOR_IDLE', 'NVC9C0_INVALIDATE_SHADER_CACHES',
                'NVC9C0_INVALIDATE_SKED_CACHES', 'NVC9C0_SEND_PCAS_A', 'NVC9C0_SEND_SIGNALING_PCAS2_B',
                'NVC9C0_SET_SHADER_SHARED_MEMORY_WINDOW_A', 'NVC9C0_SET_SHADER_SHARED_MEMORY_WINDOW_B', 'NVC9C0_SET_SHADER_LOCAL_MEMORY_WINDOW_A', 'NVC9C0_SET_SHADER_LOCAL_MEMORY_WINDOW_B')
@@ -191,7 +194,7 @@ def image(inputs, prefix, signal):
 
 
 def decode(raw):
-    """Framing only. Does NOT admit an executable command sequence."""
+    """Return method/value pairs after checking framing alone."""
     S.require(type(raw) is bytes and 0 < len(raw) <= 2728 and len(raw) % 8 == 0, 'P1_IMAGE_SIZE')
     table = B.declarations()
     rows = []
@@ -204,7 +207,7 @@ def decode(raw):
 
 
 def verify(raw, inputs, prefix, signal):
-    # Reject framing/size first; no returned object grants hardware authority.
+    # Reject malformed packets before checking the supplied inputs.
     rows = decode(raw)
     S.require(len(raw) == byte_length(prefix), 'P1_IMAGE_LENGTH')
     refs, completion = _admit(inputs, prefix, signal)

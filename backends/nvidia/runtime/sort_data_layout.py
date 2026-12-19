@@ -1,7 +1,8 @@
-"""Original L2 layout policy over the reviewed team-authored scope-B oracle.
+"""Build guarded sort buffers from the project's pinned parallel_sort.py reference.
 
-No old host planner or shader body is a source. This defines expected images,
-not stage descriptor lengths, packet admission, or observed GPU correctness.
+These images do not determine stage descriptor lengths or packet acceptance.
+They cannot establish GPU correctness. No legacy host planner or shader body was
+used as a source for this layout.
 """
 from dataclasses import dataclass
 import hashlib
@@ -54,7 +55,8 @@ class DataLayout:
         A.require(all(type(k) is int and 0 <= k <= 0xffffffff for k in self.keys), 'DATA_KEYS')
         geo = B.geometry(len(self.keys), self.max_groups)
         live = max(geo.keys, 16 * geo.groups, 16)
-        # DR-N1: oracle.bind alone admits a zero offset or no trailing guard.
+        # bind() checks capacity but allows the payload to touch either end.
+        # Keep 64 guard words before it and at least 64 after the largest live span.
         A.require(type(self.buffer_words) is int and type(self.payload_offset_words) is int
                   and self.payload_offset_words == 64
                   and self.buffer_words - (64 + live) >= 64, 'DATA_LAYOUT_GUARDS')
