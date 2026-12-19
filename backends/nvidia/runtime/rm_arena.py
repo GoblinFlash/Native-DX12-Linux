@@ -1,6 +1,10 @@
 """Allocate the control arena through RM and map it for CPU and GPU access.
 
-The ABI comes from the permitted headers via abi/abi_probe.c and abi/abi.json.
+The runtime reads the pinned ABI from backends/nvidia/abi/abi.json.
+The RTX build compiles tools/abi/nvidia_probe.c against the permitted
+NVIDIA headers and compares the probe's constants and structure layouts
+with the values in that file.
+
 The implementation also drew on the allocation requirements and source ledger.
 The same author wrote the Linux backend in linux_backend.py.
 Not clean-room: the author had seen tinygrad, alloc_one.py, submit_cpu.py and
