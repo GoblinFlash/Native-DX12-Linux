@@ -953,8 +953,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/rm_arena.py",
-      "template_bytes": 42130,
-      "template_sha256": "9e8e50a6ca79f7c6c2419a37d90f69dac14b445a45e15f9ea25159adc60079b8",
+      "template_bytes": 42292,
+      "template_sha256": "fdd758cacaf1464cb785388d769666d1553315c7161ff61a5d700c20a76643ae",
       "text": true
     },
     {

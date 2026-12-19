@@ -481,9 +481,9 @@
       "sha256": "02ab175e112a716bddcf529984f8aca7aa6ab48943a0ea5d445222031a38b4ab"
     },
     {
-      "bytes": 42130,
+      "bytes": 42292,
       "path": "backends/nvidia/runtime/rm_arena.py",
-      "sha256": "9e8e50a6ca79f7c6c2419a37d90f69dac14b445a45e15f9ea25159adc60079b8"
+      "sha256": "fdd758cacaf1464cb785388d769666d1553315c7161ff61a5d700c20a76643ae"
     },
     {
       "bytes": 8873,
@@ -813,7 +813,7 @@
     {
       "bytes": 91051,
       "path": "tools/runtime/templates.json",
-      "sha256": "64e2af13f8227de3bcbf0015015040f2705dfa6639fd41dfe3dbe70a570ba4c2"
+      "sha256": "990fae21aabbdafd34a040715233a9fcd73cfd70399fa8fa552e7e00c0aec61d"
     },
     {
       "bytes": 4656,
