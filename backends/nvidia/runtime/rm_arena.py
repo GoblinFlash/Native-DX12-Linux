@@ -1,33 +1,30 @@
-"""Scope-A replacement: RM/UVM allocation and mapping of the control arena (REQUIREMENTS_A.md, DELTA-A-REQ-01;
-DELTA-A-CODE-02 after Codex review A-CODE-F1..F4).
+"""Allocate the control arena through RM and map it for CPU and GPU access.
 
-Written from the allowed headers (via abi/abi.json produced by abi/abi_probe.c), REQUIREMENTS_A.md and
-SOURCE_LEDGER.md. No tinygrad, alloc_one.py, submit_cpu.py or rm_resources.py fragment was used as a template.
-Not clean-room: the author has seen those files before; the discipline is that every value here has a tag in
-REQUIREMENTS_A (DOC / PROFILE / UNKNOWN) and that the three A3.2 unknowns (u1 fd meaning, u2 materialization step,
-u3 MAP_FIXED on the raw path) are delegated to the injected Backend, which must state its reading, never filled in
-here from the inherited helper.
+The ABI comes from the permitted headers via abi/abi_probe.c and abi/abi.json.
+The implementation also drew on the allocation requirements and source ledger.
+The same author wrote the Linux backend in linux_backend.py.
+Not clean-room: the author had seen tinygrad, alloc_one.py, submit_cpu.py and
+rm_resources.py, but used no fragments from them as templates. The requirements
+distinguish documented values, profile choices and unresolved assumptions.
 
-Lifecycle (A7, A-CODE-F1): an Arena is OPEN while steps may run; the first Stop or backend exception inside an effect
-moves it to FAILED, where exactly one teardown(True) is still permitted if every acquired owner has a certain identity;
-after a successful teardown it is TORN; after a teardown failure or an uncertain owner it is TERMINAL. In FAILED,
-TORN and TERMINAL every further effect is refused before any backend call (zero additional effects). Nothing is
-retried. Control-flow interruptions (including KeyboardInterrupt and SystemExit) retain the original exception,
-latch TERMINAL and make new acquisitions uncertain. Teardown is terminal-latched before undo begins and reaches
-TORN only after every undo and ledger update succeeds; interrupted undo is retained UNCERTAIN.
+Arena delegates I/O to the backend. A step runs only in OPEN. A Stop or backend
+exception inside the step moves the arena to FAILED and blocks further effects
+except teardown. A control-flow interruption such as KeyboardInterrupt marks
+the step's new owners UNCERTAIN, sets TERMINAL and propagates unchanged.
 
-Ownership (A-CODE-F2, F2-R): every acquiring effect records an Owner before the backend call (PENDING, with the
-requested identity); after the call it is CERTAIN (with the undo bound to the validated identity) or UNCERTAIN.
-Failure classification (F2-R): the only NOT_ACQUIRED outcome is a `Rejected` exception raised by the backend, which
-certifies that it refused the request before any effect; every other unsuccessful outcome (nonzero rc, driver status
-!= NV_OK, any other exception, a success with a different identity) is an effect of unknown extent and leaves the
-owner UNCERTAIN. The integer rc and the status field carry no atomicity guarantee in the declarations, so this module
-never infers "no effect" from them. UNCERTAIN owners are never freed by a guess: teardown stops at them and retains
-everything below them.
+Each acquisition records the requested identity as PENDING before the call.
+A validated identity binds the undo operation and makes the owner CERTAIN.
+Only a backend Rejected raised before any effect certifies NOT_ACQUIRED.
+A nonzero return code or driver error cannot prove that nothing happened.
+An ambiguous result, including a different returned identity, leaves the
+owner UNCERTAIN. Releasing a guessed handle or address could free another
+resource.
 
-This module performs no I/O by itself. The live Linux backend is a separate deliverable of the same author
-(REQUIREMENTS_BACKEND.md; Codex reviews it and owns VM/GPU execution); CPU tests use a scripted fake
-(test_rm_arena.py).
+Once the caller confirms a safe state, teardown can run once from OPEN or
+FAILED. It sets TERMINAL before undoing acquisitions in reverse order and
+stops at the first uncertain owner or failed undo, retaining that record and
+all earlier ones. An interrupted undo leaves its owner UNCERTAIN. Only a
+complete unwind reaches TORN. Neither terminal state allows a retry.
 """
 from dataclasses import dataclass, field
 import hashlib
@@ -44,7 +41,7 @@ MIB = 1 << 20
 
 
 class Stop(Exception):
-    """First error stops the sequence (A7). `reason` is a stable token; `details` carry the observed values."""
+    """Stop the sequence with a stable reason token and the observed details."""
 
     def __init__(self, reason, **details):
         super().__init__(reason if not details else '%s %s' % (reason, details))
@@ -74,7 +71,7 @@ class StructCodec:
     ([OUT]) fields are read back with unpack(); the caller decides which ones it validates."""
     TAG_RANGE = {'u8': (0, 0xff), 'u16': (0, 0xffff), 'u32': (0, U32), 'u64': (0, U64), 'ptr': (0, U64), 's32': S32}
     MEASURED = {'u8': 0, 'u16': 0, 'u32': 0, 'u64': 0, 's32': 1, 'ptr': 2}
-    ARRAY_ELEM = {'array_u32': 4, 'array_u64': 8}   # fixed arrays of unsigned integers (DELTA-A-ABI-02)
+    ARRAY_ELEM = {'array_u32': 4, 'array_u64': 8}   # unsigned array element widths in bytes
 
     def __init__(self, abi, name, spec):
         self.abi, self.name, self.size, self.align = abi, name, spec['size'], spec['align']
@@ -170,11 +167,13 @@ def field_set(value, shift, mask):
     return value << shift
 
 
-# ----------------------------------------------------------------------------- pure checks (A1.4, A4.2, A5.4)
+# ----------------------------------------------------------------------------- range and access checks
 
 def contains(base, length, va_base, va_size):
-    """A1.4: [base, base+length) inside [va_base, va_size) with va_size the exclusive endpoint; unbounded ints,
-    the three checks in the documented order."""
+    """Check that [base, base + length) fits in [va_base, va_size).
+
+    Despite its name, va_size is the exclusive end address here, not a byte count.
+    """
     for v in (base, length, va_base, va_size):
         require(is_int(v) and v >= 0, 'CONTAIN_ARGS')
     require(length > 0, 'CONTAIN_EMPTY')
@@ -184,11 +183,11 @@ def contains(base, length, va_base, va_size):
 
 
 ACCESS_KINDS = frozenset({'read', 'write', 'atomic'})
-# Granted sets per documented UvmGpuMappingType value (nv_uvm_user_types.h:56-72). Default (0) has no documented
-# granted set and is refused by the gate (Codex, DELTA-A-REQ-01 carry-forward 2).
+# UvmGpuMappingType (nv_uvm_user_types.h:56-72) specifies no access set for
+# Default (0), so it cannot establish the permissions the consumers need.
 GRANTED = {1: frozenset({'read', 'write', 'atomic'}), 2: frozenset({'read', 'write'}), 3: frozenset({'read'})}
 
-# FFX sort workload consumer matrix (REQUIREMENTS_A A4.2); spans reached through the UVM mapping only.
+# Only include FFX sort accesses that go through this UVM mapping.
 FFX_CONSUMERS = {'code': {'read'}, 'cb': {'read'}, 'qmd': {'read'}, 'push': {'read'}, 'ring': {'read'},
                  'semaphore': {'write'}, 'bo': {'read', 'write'}}
 
@@ -213,9 +212,12 @@ def permission_gate(required, mapping_type):
 
 
 def channel_region_length(records, total_buffer_size=None, budget=256 * MIB, factor=2, page=PAGE):
-    """A5.4 aggregate. records: list of (alignment, size) from GET_CTX_BUFFER_INFO. Returns (length, max_alignment);
-    (0, 0) for the documented zero-buffer case, which is consistent only with an absent or zero total (A-CODE-F4).
-    All arithmetic in unbounded ints, result checked against u64."""
+    """Return (length, max_alignment) for GET_CTX_BUFFER_INFO (alignment, size) pairs.
+
+    Round each buffer up to its alignment before scaling the sum and rounding
+    to pages. Check the budget and u64 bounds before returning. An empty list
+    yields (0, 0) only when the reported total is absent or zero.
+    """
     require(type(records) in (list, tuple), 'REGION_RECORDS_TYPE')
     require(len(records) <= 64, 'REGION_COUNT', count=len(records))
     require(is_int(budget) and budget > 0 and is_int(factor) and factor >= 1 and is_int(page) and page > 0,
@@ -245,32 +247,40 @@ def channel_region_length(records, total_buffer_size=None, budget=256 * MIB, fac
 # ----------------------------------------------------------------------------- backend protocol
 
 class Backend:
-    """Injected kernel boundary. The live implementation is REQUIREMENTS_BACKEND.md / linux_backend.py (same author;
-    Codex reviews and executes). It must document its readings of the A3.2 unknowns u1-u3; this module validates
-    results, it does not choose them.
-    node: 'ctl' (RM control node), 'dev' (device node), 'uvm'.
-    Contract on identities (A-CODE-F2): reserve()/materialize() must act at exactly the requested base; if they
-    return another address the module records an UNCERTAIN owner and never guesses which range to release."""
+    """Isolate kernel operations behind an injectable interface.
+
+    The Linux implementation in linux_backend.py must make its assumptions
+    explicit about the NVOS33 descriptor, how the CPU mapping becomes visible
+    and how MAP_FIXED is used on the raw path. The arena checks the results.
+    Node names select the RM control device ('ctl'), GPU ('dev') or UVM ('uvm').
+
+    Both reserve() and materialize() must return the requested base. Any other
+    address leaves ownership UNCERTAIN because the range to release is ambiguous.
+    """
 
     def ioctl(self, node, request, data, indirect=None):
-        """Perform the ioctl with `data` (bytearray, mutated by the driver). `indirect` = (pointer_offset, aux)
-        when `data` carries a pointer at pointer_offset that must address the `aux` buffer. Returns rc (0 = ok).
-        Failure contract (F2-R): raise `Rejected` only for a refusal made before the call reaches the kernel; a
-        nonzero rc, a driver status != NV_OK or any other exception is treated by the module as an effect of unknown
-        extent (owner UNCERTAIN), never as proof of no acquisition."""
+        """Issue the request and return its code. The driver can update data in place.
+
+        For indirect requests, (pointer_offset, aux) identifies the pointer in
+        the data bytearray that must address the auxiliary buffer. Raise Rejected
+        only before any effect. For acquisitions, even a zero return code requires
+        a separate check of the driver status before ownership can be confirmed.
+        """
         raise NotImplementedError
 
     def device_fd(self):
-        """u1: the file descriptor the NVOS33 wrapper expects (the backend states which node it opened)."""
+        """Return the descriptor for the NVOS33 wrapper and document the node used."""
         raise NotImplementedError
 
     def reserve(self, base, length):
-        """A3.2: anonymous PROT_NONE, MAP_NORESERVE reservation at exactly `base`; returns the address.
-        `Rejected` before any mmap is NOT_ACQUIRED; any other exception leaves the reservation UNCERTAIN."""
+        """Reserve anonymous PROT_NONE memory with MAP_NORESERVE and return its exact base.
+
+        Only Rejected before mmap establishes that no reservation was made.
+        """
         raise NotImplementedError
 
     def materialize(self, base, length):
-        """u2: the step that makes the RM CPU mapping visible at `base` after NVOS33; returns the address."""
+        """Make the RM mapping visible after NVOS33 and return its CPU address."""
         raise NotImplementedError
 
     def release(self, base, length):
@@ -287,18 +297,18 @@ class ArenaRequest:
     h_subdevice: int
     gpu_uuid: bytes
     rm_ctrl_fd: int
-    memory_class: int          # A2.0: explicit, 0x3E or 0x40 (UNKNOWN which RM requires; comparison C2)
-    size: int                  # multiple of PAGE (A2.2)
-    base: int                  # CPU == GPU VA (A3.1), PAGE aligned, inside the VA space (A1.4)
-    h_vas: int                 # caller-chosen nonzero handles (PROFILE); RM must return the same handle
+    memory_class: int          # Caller selects 0x3E or 0x40. Which class RM requires is unresolved.
+    size: int                  # Positive multiple of PAGE.
+    base: int                  # Page-aligned address shared by the CPU and GPU in the VA space.
+    h_vas: int                 # RM must return the nonzero handles chosen by the caller.
     h_memory: int
-    mapping_type: int = 1      # A4.2 PROFILE ReadWriteAtomic; gate refuses Default
+    mapping_type: int = 1      # ReadWriteAtomic. Default cannot guarantee the required access.
     consumers: dict = field(default_factory=lambda: dict(FFX_CONSUMERS))
-    page_faulting: bool = False   # A1.3 UNKNOWN; baseline off
-    vidmem_hints: bool = False    # A2.3 UNKNOWN; baseline omitted
-    format: int = 0               # A2.7: 0 = read back (arm a); nonzero = explicit request (arm b, allowed kind only)
-    budget: int = 64 * MIB        # PROFILE cap on the returned size (carry-forward 1)
-    layout_bytes: int = 0         # bytes the caller's layout needs; must fit the returned size
+    page_faulting: bool = False   # Whether RM requires page faulting remains unverified.
+    vidmem_hints: bool = False    # Whether RM needs video memory hints is also unresolved.
+    format: int = 0               # Zero leaves the kind unspecified in the request.
+    budget: int = 64 * MIB        # Cap the actual allocation, which can exceed the requested size.
+    layout_bytes: int = 0         # Space required by the caller's layout.
     uvm_init_flags: int = 0
 
 
@@ -315,7 +325,7 @@ def validate_request(req, abi):
     require(is_int(req.base) and req.base >= 0 and req.base % PAGE == 0 and req.base <= U64, 'REQUEST_BASE')
     require(is_int(req.budget) and req.size <= req.budget <= U64, 'REQUEST_BUDGET')
     require(is_int(req.layout_bytes) and 0 <= req.layout_bytes <= req.size, 'REQUEST_LAYOUT')
-    # A2.7 / A-CODE-F3: an explicit format may only name the allowed generic uncompressed kind.
+    # Explicit requests must use the generic uncompressed kind.
     require(is_int(req.format) and req.format in (0, abi.const('NV_MMU_PTE_KIND_GENERIC_MEMORY')), 'REQUEST_FORMAT_KIND',
             value=req.format)
     require(type(req.page_faulting) is bool and type(req.vidmem_hints) is bool, 'REQUEST_BOOLS')
@@ -343,8 +353,7 @@ class Owner:
 
 
 class Arena:
-    """Builds the arena step by step (A1-A6), records every driver-returned value in `observed`, keeps an ordered
-    owner list for teardown (A7). See the module docstring for the lifecycle and ownership rules."""
+    """Track driver observations and retain acquisition order for reverse teardown."""
 
     def __init__(self, req, backend, abi=None):
         self.abi = abi or Abi()
@@ -411,14 +420,12 @@ class Arena:
         raise Stop(note.split(':')[0], requested=owner.requested, returned=returned, owner=owner.label)
 
     def _not_acquired(self, owner, exc):
-        """NOT_ACQUIRED (F2-R): only on a `Rejected` raised by the backend before any effect. The owner record is
-        dropped and the step stops with BACKEND_REJECTED; parents stay CERTAIN and one clean teardown remains allowed."""
+        """Drop only the refused acquisition. Its parents remain available for teardown."""
         self.owners.remove(owner)
         raise Stop('BACKEND_REJECTED', owner=owner.label, requested=owner.requested, message=str(exc)) from exc
 
     def _unknown(self, owner, reason, **details):
-        """Unsuccessful outcome of unknown extent (nonzero rc, driver status != NV_OK): the owner stays UNCERTAIN so
-        teardown stops at it; no inference of 'no effect' from an integer (F2-R)."""
+        """Retain the owner because an error code alone cannot rule out side effects."""
         owner.state, owner.note = UNCERTAIN, '%s: unsuccessful outcome of unknown extent' % reason
         raise Stop(reason, owner=owner.label, requested=owner.requested, classification='UNKNOWN_EFFECT', **details)
 
@@ -507,7 +514,7 @@ class Arena:
         self.observed['numa'] = (out['numaEnabled'], out['numaNodeId'])
 
     def _create_vaspace(self):
-        """A1.1-A1.4: FERMI_VASPACE_A with vaBase=0/vaSize=0, both read back; IS_EXTERNALLY_OWNED set."""
+        """Request an externally owned FERMI_VASPACE_A with zero bounds and read both back."""
         r = self.req
         flags = self.c('NV_VASPACE_ALLOCATION_FLAGS_IS_EXTERNALLY_OWNED')
         if r.page_faulting:
@@ -530,7 +537,7 @@ class Arena:
                                                  {'gpuUuid': r.gpu_uuid}))
 
     def memory_params(self):
-        """A2.1-A2.9 request image. Only request fields are set; limit/offset/address stay 0 ([OUT])."""
+        """Leave the output fields limit, offset and address zero in the allocation request."""
         r, c = self.req, self.c
         flags = c('NVOS32_ALLOC_FLAGS_MAP_NOT_REQUIRED') | c('NVOS32_ALLOC_FLAGS_ALIGNMENT_FORCE')
         if r.vidmem_hints:
@@ -545,7 +552,7 @@ class Arena:
                 'format': r.format, 'size': r.size, 'alignment': PAGE}
 
     def _allocate(self):
-        """A2: allocate the arena; validate returned size/location/kind; record physicality/limit observations."""
+        """Check size, location and kind. Record physicality and limit for diagnostics."""
         r, c = self.req, self.c
         params = self.memory_params()
         for name in ('limit', 'offset', 'address'):
@@ -559,7 +566,7 @@ class Arena:
         require(r.layout_bytes <= size, 'ALLOC_LAYOUT', layout=r.layout_bytes, returned=size)
         location = field_value(out['attr'], c('NVOS32_ATTR_LOCATION_SHIFT'), c('NVOS32_ATTR_LOCATION_MASK'))
         require(location == c('NVOS32_ATTR_LOCATION_PCI'), 'ALLOC_LOCATION', location=location)
-        # A2.7 / A-CODE-F3: both arms accept only the allowed generic uncompressed kind (tu102/dev_mmu.h; L-A19).
+        # Require the generic kind from tu102/dev_mmu.h even when the request left format zero.
         allowed = c('NV_MMU_PTE_KIND_GENERIC_MEMORY')
         require(out['format'] == allowed, 'ALLOC_FORMAT_KIND', requested=r.format, returned=out['format'], allowed=allowed)
         self.observed['arena_size'] = size
@@ -567,7 +574,7 @@ class Arena:
                                                    c('NVOS32_ATTR_PHYSICALITY_MASK'))
         self.observed['format'] = out['format']
         self.observed['attr'], self.observed['attr2'] = out['attr'], out['attr2']
-        self.observed['limit_observation'] = out['limit']   # convention UNKNOWN; never a gate (A2.9)
+        self.observed['limit_observation'] = out['limit']   # The limit convention is unknown.
 
     def _reserve(self, label, base, length):
         """Reservation with ownership: a different returned address is UNCERTAIN (no guessed release)."""
@@ -581,15 +588,18 @@ class Arena:
         self._certain(owner, (base, length), lambda: self.backend.release(base, length))
 
     def _place(self):
-        """Carry-forward 1: the whole returned size is placed and reserved; containment checked on that size."""
+        """Check and reserve the full returned size, including any extra space RM granted."""
         r = self.req
         size = self.observed['arena_size']
         contains(r.base, size, self.observed['va_base'], self.observed['va_size'])
         self._reserve('reservation', r.base, size)
 
     def _map_cpu(self):
-        """A3.2/A3.3: NVOS33 with MAP_FIXED at the reserved base, through the Linux fd wrapper; returned address
-        and length validated. The fd (u1) and the materialization step (u2) come from the backend."""
+        """Request NVOS33 MAP_FIXED at the reserved base through the Linux fd wrapper.
+
+        Check the returned address and length before asking the backend to
+        materialize the CPU mapping at that same address.
+        """
         r, c = self.req, self.c
         size = self.observed['arena_size']
         fd = self.backend.device_fd()
@@ -637,7 +647,7 @@ class Arena:
                           undo=lambda: self._uvm('UVM_FREE', 'UVM_FREE_PARAMS', {'base': r.base}))
 
     def _map_gpu(self):
-        """A4.1/A4.2: one GPU, permission from the gate, caching/format/compression Default (A2.5)."""
+        """Check access for one GPU and use UVM defaults for caching, format and compression."""
         r, c = self.req, self.c
         granted = permission_gate(required_access(r.consumers), r.mapping_type)
         size = self.observed['arena_size']
@@ -684,17 +694,19 @@ class Arena:
         return self._run('map_gpu', self._map_gpu)
 
     def build(self):
-        """A0 order: UVM init, GPU, VA space, UVM VA space, allocation, placement, CPU map, external range, GPU map.
-        The CPU-map-before-external-range order is the baseline arm of A8-C8."""
+        """Build the arena with the CPU mapping in place before creating the external UVM range."""
         for step in (self.uvm_initialize, self.uvm_register_gpu, self.create_vaspace, self.uvm_register_vaspace,
                      self.allocate, self.place, self.map_cpu, self.external_range, self.map_gpu):
             step()
         return self
 
-    # --- A5: channel region (channel objects themselves are created outside this module)
+    # --- channel region (channel objects are created outside this module)
     def ctx_buffer_records(self, h_channel):
-        """A5.2/A5.3: GET_CTX_BUFFER_INFO on the subdevice. A non-OK status is a STOP (no constant fallback).
-        A query, not an acquisition; it may be repeated per channel handle."""
+        """Query GET_CTX_BUFFER_INFO on the subdevice without acquiring resources.
+
+        Each channel can be queried repeatedly. A driver error stops the step
+        because a guessed buffer size could understate the region required.
+        """
         return self._run('ctx_buffer_records', lambda: self._ctx_buffer_records(h_channel), once=False)
 
     def _ctx_buffer_records(self, h_channel):
@@ -723,8 +735,9 @@ class Arena:
         return records
 
     def register_channel(self, h_channel, region_base, records, total_buffer_size=None):
-        """A5.4-A5.7: region length from the aggregate rule, base aligned to max alignment and inside the VA space,
-        disjoint from the arena; then UVM_REGISTER_CHANNEL. One registration per channel handle."""
+        """Register each channel once. A nonempty region must meet the largest
+        alignment, fit inside the VA space and stay clear of the arena.
+        """
         return self._run('register_channel:%r' % (h_channel,),
                          lambda: self._register_channel(h_channel, region_base, records, total_buffer_size))
 
@@ -749,7 +762,7 @@ class Arena:
         self.observed['channel_region:%d' % h_channel] = (region_base, length, max_align)
         return region_base, length
 
-    # --- A7
+    # --- teardown
     def teardown(self, safe_state):
         """Reverse order; only in a known safe state; allowed once from OPEN or FAILED; stops at the first failed
         or uncertain owner, retains the rest and latches TERMINAL (no retry, no further effects)."""
