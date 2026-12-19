@@ -1,8 +1,12 @@
-"""Original bounded FFX workload plan, from CONTRACT_B and the workload API.
+"""Build and validate the CPU plan for FidelityFX Parallel Sort.
 
-This is CPU plan validation, not shader execution, packet admission, or proof
-of descriptor semantics. See SORT-WORKLOAD-PLAN.md for explicit profile choices.
-No old host planner or shader implementation is used as a source.
+Each of eight passes consists of count, reduce, scan, scanadd and scatter.
+The plan defines the dispatch grid, parameters and buffer views for each
+stage. Validation checks all 40 stages against the expected plan.
+
+These checks do not execute shaders, admit command packets or establish
+descriptor semantics. No previous host planner or shader implementation
+was used as a source.
 """
 from dataclasses import dataclass
 import struct
@@ -37,7 +41,8 @@ def _canonical(layout):
     A.require(type(layout) is DataLayout, 'WORKLOAD_LAYOUT_TYPE')
     geo, _ = layout.validate()
     n, groups, blocks = geo.keys, geo.groups, geo.blocks
-    # Exact scope: U1/U2 and any unreviewed case are refused by layout.validate.
+    # The supported layouts distribute blocks evenly across groups and
+    # need only one reduction group per bin.
     table_capacity = 16 * blocks
     table_live = 16 * groups
     reduced_live = 16
