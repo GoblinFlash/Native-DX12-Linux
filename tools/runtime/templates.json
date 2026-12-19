@@ -1514,8 +1514,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/tools/abi/nvidia_probe.c",
-      "template_bytes": 26272,
-      "template_sha256": "5db2ebbf96a4d29ac9e93d51cef4ba15d46fba1f806c6cb4dee619b0def8150a",
+      "template_bytes": 26352,
+      "template_sha256": "0f1761327df6bf4744c885cfb88a7e17d75ad4e2e47a199a02b943591eaacdce",
       "text": true
     },
     {

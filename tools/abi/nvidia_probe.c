@@ -1,7 +1,13 @@
-/* ABI probe for rm_arena.py (Claude, scope A). Compiled only against the allowed NVIDIA open-gpu-kernel-modules
- * headers (615.78.08 export) and <linux/ioctl.h>. Emits sizeof/offsetof of every structure the module serializes,
- * plus the numeric constants it uses, as JSON. Per field: [offset, size, tag, measured (1 signed int / 0 unsigned int / 2 NvP64 pointer / -1 raw),
- * _Alignof]; per struct: size and _Alignof. No driver function body is included or called. */
+/* Emit NVIDIA ABI constants and structure layouts as JSON so build.py can
+ * compare them with the values rm_arena.py reads from abi.json. The probe
+ * uses NVIDIA open-gpu-kernel-modules 615.78.08 headers and <linux/ioctl.h>
+ * and runs entirely on the CPU without calling the NVIDIA driver.
+ *
+ * Each structure records its size and alignment. Each field records its
+ * offset, size, tag, type code and alignment, in that order. The type code
+ * is 1 for signed integers, 0 for unsigned integers, 2 for NvP64 pointers
+ * and -1 for raw fields.
+ */
 #include <stdio.h>
 #include <stddef.h>
 #include <linux/ioctl.h>
