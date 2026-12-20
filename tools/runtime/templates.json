@@ -997,8 +997,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/sort_workload.py",
-      "template_bytes": 4695,
-      "template_sha256": "eb7e35ea4f32e4c811f850df48fe839d4aa47cb3e4f7a0972496e7d59a20de91",
+      "template_bytes": 4874,
+      "template_sha256": "44a4bbb81169d3f2f222b21554225ecd65d6f28d53f0c217ec86e3a138b0ff3f",
       "text": true
     },
     {
