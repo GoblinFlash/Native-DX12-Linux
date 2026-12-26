@@ -336,9 +336,9 @@
       "sha256": "8d62240c3bdc47981bc5e0552f69274fde9f2cc0fb7f7eec653bb431cbe0fbad"
     },
     {
-      "bytes": 1905,
+      "bytes": 2121,
       "path": "backends/nvidia/runtime/gp_entry.py",
-      "sha256": "9856d12698127385e74e1b78632ce636ed23af6138a1c01b15aa46e33bbb279e"
+      "sha256": "2f99feed4efcf61d705f15aa414a2a985a53162da57a4403496769a4a4cf0463"
     },
     {
       "bytes": 4790,
@@ -813,7 +813,7 @@
     {
       "bytes": 91051,
       "path": "tools/runtime/templates.json",
-      "sha256": "00d494b52734a280fa400fba6b587a5d65a5fe3bb56a07d9b3eb7c11454ef0e3"
+      "sha256": "8d607bc8ca57223b2b308115c369642bd7d79b4ec47a87a152b3b77a4f2ff09b"
     },
     {
       "bytes": 4656,
