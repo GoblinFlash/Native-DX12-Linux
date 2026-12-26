@@ -634,8 +634,8 @@
       "mode": 436,
       "repin_json": false,
       "template": "source/backends/nvidia/runtime/gp_entry.py",
-      "template_bytes": 1905,
-      "template_sha256": "9856d12698127385e74e1b78632ce636ed23af6138a1c01b15aa46e33bbb279e",
+      "template_bytes": 2121,
+      "template_sha256": "2f99feed4efcf61d705f15aa414a2a985a53162da57a4403496769a4a4cf0463",
       "text": true
     },
     {

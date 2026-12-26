@@ -1,6 +1,11 @@
-"""Original CPU GPFIFO address entry from header fields and C2.1 PROFILE.
+"""Encode, decode and verify an eight-byte GPFIFO entry on the CPU.
 
-Bytes only; no ring publication, live resource admission or hardware claim.
+The entry stores the GPU address and length of a push buffer using fields
+from the pinned NVIDIA ABI. The API uses byte lengths. The entry records
+the length in 32-bit words.
+
+These checks do not publish the entry to a ring, validate live resources
+or establish that the GPU executed any commands.
 """
 import struct
 from replacement_inputs import arena as A
